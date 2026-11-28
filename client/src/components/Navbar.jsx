@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, X, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 
 function Navbar() {
@@ -33,6 +34,11 @@ function Navbar() {
           <a href="#packages" onClick={closeMenu}>Paket Kursus</a>
           <a href="#location" onClick={closeMenu}>Lokasi</a>
           <a href="#contact" onClick={closeMenu}>Kontak</a>
+
+          <Link to="/login" className="navbar-login" onClick={closeMenu}>
+            <UserRound size={17} />
+            <span>Login</span>
+          </Link>
         </div>
       </div>
     </nav>
