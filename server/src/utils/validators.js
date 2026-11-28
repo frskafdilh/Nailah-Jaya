@@ -60,3 +60,19 @@ export function validateBranch({ name, address, phone } = {}, isUpdate = false) 
   }
   return errors;
 }
+
+export function validateProfileUpdate({ name, phone, password, current_password } = {}) {
+  const errors = [];
+
+  if (name !== undefined && (!name || name.trim().length < 3)) {
+    errors.push("Nama minimal 3 karakter");
+  }
+  if (phone !== undefined && phone !== null && phone !== "" && !/^[0-9+\-\s]{8,20}$/.test(phone)) {
+    errors.push("Format nomor telepon tidak valid");
+  }
+  if (password !== undefined) {
+    if (password.length < 8) errors.push("Password baru minimal 8 karakter");
+    if (!current_password) errors.push("Password lama wajib diisi untuk mengganti password");
+  }
+  return errors;
+}

@@ -4,6 +4,7 @@ import cors from "cors";
 import pool from "./config/database.js";
 import packageRoutes from "./routes/packageRoutes.js";
 import branchRoutes from "./routes/branchRoutes.js";
+import profileRoutes from "./routes/profileRoutes.js";
 
 const app = express();
 
@@ -31,6 +32,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/packages", packageRoutes);
 
 app.use("/api/branches", branchRoutes);
+
+app.use("/api/profile", profileRoutes);
 
 // penangkap error
 app.use((err, req, res, next) => {
