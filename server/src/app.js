@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import pool from "./config/database.js";
 import packageRoutes from "./routes/packageRoutes.js";
+import branchRoutes from "./routes/branchRoutes.js";
 
 const app = express();
 
@@ -28,6 +29,8 @@ app.get("/api/health", async (req, res) => {
 app.use("/api/auth", authRoutes);
 
 app.use("/api/packages", packageRoutes);
+
+app.use("/api/branches", branchRoutes);
 
 // penangkap error
 app.use((err, req, res, next) => {

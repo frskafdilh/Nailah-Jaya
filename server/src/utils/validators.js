@@ -45,3 +45,18 @@ export function validatePackage({ code, name, duration_days, price } = {}, isUpd
   }
   return errors;
 }
+
+export function validateBranch({ name, address, phone } = {}, isUpdate = false) {
+  const errors = [];
+
+  if (!isUpdate || name !== undefined) {
+    if (!name || name.trim().length < 3) errors.push("Nama cabang minimal 3 karakter");
+  }
+  if (!isUpdate || address !== undefined) {
+    if (!address || address.trim().length < 5) errors.push("Alamat minimal 5 karakter");
+  }
+  if (phone && !/^[0-9+\-\s]{8,20}$/.test(phone)) {
+    errors.push("Format nomor telepon tidak valid");
+  }
+  return errors;
+}
