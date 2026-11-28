@@ -1,10 +1,10 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Home from "./pages/Home";
-import Register from "./pages/Register";
+import Home from "./pages/public/Home";
+import Register from "./pages/public/Register";
 import Login from "./pages/auth/login";
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentDetail from "./pages/student/StudentDetail";
-import "./styles/global.css"; // ← TAMBAH INI DI ATAS
+import "./styles/global.css";
 import "./styles/public.css";
 import "./styles/student.css";
 import "./styles/mitra.css";

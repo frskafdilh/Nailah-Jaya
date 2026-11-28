@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Menu, X, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
-import logo from "../assets/logo.png";
+import logo from "../../assets/logo.png";
 
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
