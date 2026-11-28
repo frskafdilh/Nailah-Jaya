@@ -1,0 +1,84 @@
+/* ==================================================
+   NAILAH JAYA
+   GLOBAL - Override warna
+================================================== */
+
+/* Background halaman login & register */
+body,
+.login-page,
+.register-page,
+.auth-layout {
+  background: linear-gradient(120deg, #fbd9cd 0%, #fde3cf 40%, #fdf0c4 75%, #fbf6d3 100%) !important;
+}
+
+/* Override sidebar navy jadi cream */
+.sd-sidebar,
+.student-sidebar,
+.admin-sidebar {
+  background: #fdf6ee !important;
+  border-right: 1px solid #f0e6d8;
+}
+
+/* Teks di sidebar - TETAP NAVY (jangan diubah) */
+.sd-sidebar h2,
+.sd-sidebar__brand h2,
+.student-sidebar h2,
+.admin-sidebar h2 {
+  color: #293b63 !important;
+}
+
+/* Menu sidebar - TETAP NAVY (jangan diubah jadi abu-abu) */
+.sd-sidebar__link,
+.sd-sidebar__logout,
+.sd-sidebar__btn,
+.student-sidebar a,
+.admin-sidebar a {
+  color: #293b63 !important;
+}
+
+.sd-sidebar__link:hover,
+.sd-sidebar__logout:hover,
+.sd-sidebar__btn:hover,
+.student-sidebar a:hover,
+.admin-sidebar a:hover {
+  background: #fff0e5 !important;
+  color: #293b63 !important;
+}
+
+/* Menu aktif - tetap orange */
+.sd-sidebar__link.is-active,
+.sd-sidebar__btn.is-active,
+.student-sidebar a.active,
+.admin-sidebar a.active {
+  background: #e99560 !important;
+  color: #ffffff !important;
+}
+
+/* ===== UBAH TEKS ABU-ABU JADI HITAM ===== */
+.sd-stat__label,
+.sd-panel__heading p,
+.sd-info p,
+.sd-summary-card span,
+.sd-payment-summary span,
+.sd-payment-summary p,
+.sd-profile span,
+.sd-schedule-card__content p,
+.sd-schedule p,
+.sd-today-list__text span,
+.sd-topbar p,
+.text-muted,
+[class*="text-muted"],
+[style*="color: #888888"],
+[style*="color: #77716b"],
+[style*="color: #aaa49d"] {
+  color: #000000 !important;
+}
+
+/* Membuat tulisan menu sidebar lebih tebal */
+.sd-sidebar__link,
+.sd-sidebar__logout,
+.sd-sidebar__btn,
+.student-sidebar a,
+.admin-sidebar a {
+  font-weight: 700 !important;
+}
