@@ -25,3 +25,23 @@ export function validateLogin({ email, password } = {}) {
   if (!password) errors.push("Password wajib diisi");
   return errors;
 }
+
+export function validatePackage({ code, name, duration_days, price } = {}, isUpdate = false) {
+  const errors = [];
+
+  if (!isUpdate || code !== undefined) {
+    if (!code || !/^[A-Za-z0-9]{1,5}$/.test(code)) errors.push("Kode paket wajib 1-5 huruf/angka");
+  }
+  if (!isUpdate || name !== undefined) {
+    if (!name || name.trim().length < 3) errors.push("Nama paket minimal 3 karakter");
+  }
+  if (!isUpdate || duration_days !== undefined) {
+    if (!Number.isInteger(Number(duration_days)) || Number(duration_days) <= 0)
+      errors.push("Durasi harus bilangan bulat lebih dari 0");
+  }
+  if (!isUpdate || price !== undefined) {
+    if (price === undefined || price === "" || isNaN(Number(price)) || Number(price) < 0)
+      errors.push("Harga harus angka 0 atau lebih");
+  }
+  return errors;
+}

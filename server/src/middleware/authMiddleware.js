@@ -31,3 +31,16 @@ export function authorize(...roles) {
     next();
   };
 }
+
+export function optionalAuth(req, res, next) {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+  if (scheme === "Bearer" && token) {
+    try {
+      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      req.user = { id: payload.id, role: payload.role };
+    } catch {
+      // token rusak diabaikan, diperlakukan sebagai pengunjung
+    }
+  }
+  next();
+}

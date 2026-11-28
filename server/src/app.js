@@ -2,6 +2,7 @@ import authRoutes from "./routes/authRoutes.js";
 import express from "express";
 import cors from "cors";
 import pool from "./config/database.js";
+import packageRoutes from "./routes/packageRoutes.js";
 
 const app = express();
 
@@ -26,6 +27,9 @@ app.get("/api/health", async (req, res) => {
 
 app.use("/api/auth", authRoutes);
 
+app.use("/api/packages", packageRoutes);
+
+// penangkap error
 app.use((err, req, res, next) => {
   const status = err.status || 500;
   if (status === 500) console.error(err);
