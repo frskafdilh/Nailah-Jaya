@@ -65,15 +65,37 @@ export const getBotReply = (question) => {
     return "Silakan tuliskan pertanyaan Anda terlebih dahulu.";
   }
 
-  // 1. INFORMASI LOKASI
+  // 1. DETEKSI PERTANYAAN DI LUAR LAYANAN
+  const outsideServiceKeywords = [
+    "kuda",
+    "berkuda",
+    "memasak",
+    "menjahit",
+    "berenang",
+    "renang",
+    "menyanyi",
+    "musik",
+    "bahasa asing",
+    "komputer",
+    "coding",
+  ];
+
+  if (containsKeyword(text, outsideServiceKeywords)) {
+    return (
+      "Mohon maaf, saat ini NAILAH JAYA belum menyediakan " +
+      "layanan tersebut. Kami berfokus pada layanan kursus mengemudi.\n\n" +
+      "Jika Anda memiliki pertanyaan lebih lanjut atau ingin " +
+      "memastikan informasi mengenai layanan kami, silakan " +
+      "menghubungi admin NAILAH JAYA melalui WhatsApp berikut:\n\n" +
+      `WhatsApp: ${chatbotData.contacts[0]}\n\n` +
+      "Terima kasih atas pengertian Anda. 😊"
+    );
+  }
+
+  // 2. INFORMASI LOKASI
   if (
     containsKeyword(text, [
-      "lokasi",
-      "alamat",
-      "cabang",
-      "tempat",
-      "dimana",
-      "di mana",
+      "lokasi", "alamat", "cabang", "tempat", "dimana", "di mana",
     ])
   ) {
     return (
@@ -82,14 +104,10 @@ export const getBotReply = (question) => {
     );
   }
 
-  // 2. INFORMASI HARGA DAN PAKET
+  // 3. INFORMASI HARGA DAN PAKET
   if (
     containsKeyword(text, [
-      "harga",
-      "biaya",
-      "tarif",
-      "paket",
-      "bayar",
+      "harga", "biaya", "tarif", "paket", "bayar",
     ])
   ) {
     const packageList = chatbotData.packages
@@ -107,14 +125,10 @@ export const getBotReply = (question) => {
     );
   }
 
-  // 3. INFORMASI DURASI
+  // 4. INFORMASI DURASI
   if (
     containsKeyword(text, [
-      "durasi",
-      "lama",
-      "berapa hari",
-      "berapa lama",
-      "waktu kursus",
+      "durasi", "lama", "berapa hari", "berapa lama", "waktu kursus",
     ])
   ) {
     return (
@@ -126,14 +140,10 @@ export const getBotReply = (question) => {
     );
   }
 
-  // 4. CARA PENDAFTARAN
+  // 5. CARA PENDAFTARAN
   if (
     containsKeyword(text, [
-      "daftar",
-      "pendaftaran",
-      "registrasi",
-      "mendaftar",
-      "formulir",
+      "daftar", "pendaftaran", "registrasi", "mendaftar", "formulir",
     ])
   ) {
     return (
@@ -146,13 +156,11 @@ export const getBotReply = (question) => {
       "Jika membutuhkan bantuan, silakan hubungi admin kami."
     );
   }
-  // INFORMASI ANTAR JEMPUT
+
+  // 6. INFORMASI ANTAR JEMPUT
   if (
     containsKeyword(text, [
-      "antar jemput",
-      "antar-jemput",
-      "jemput",
-      "diantar",
+      "antar jemput", "antar-jemput", "jemput", "diantar",
     ])
   ) {
     return (
@@ -160,18 +168,21 @@ export const getBotReply = (question) => {
       "tercantum dalam data NAILAH JAYA.\n\n" +
       "Silakan hubungi admin kami untuk memastikan " +
       "ketersediaan layanan tersebut.\n\n" +
-      "WhatsApp: +62 815-3399-639."
+      `WhatsApp: ${chatbotData.contacts[0]}`
     );
   }
-  // 5. INFORMASI LAYANAN
+
+  // 7. INFORMASI LAYANAN KURSUS MENGEMUDI
   if (
     containsKeyword(text, [
       "layanan",
       "privat",
-      "kursus",
       "mengemudi",
-      "belajar",
       "mobil",
+      "kursus mengemudi",
+      "belajar mengemudi",
+      "kursus mobil",
+      "belajar mobil",
     ])
   ) {
     return (
@@ -182,15 +193,10 @@ export const getBotReply = (question) => {
     );
   }
 
-  // 6. JAM OPERASIONAL
+  // 8. JAM OPERASIONAL
   if (
     containsKeyword(text, [
-      "jam",
-      "buka",
-      "tutup",
-      "operasional",
-      "hari kerja",
-      "jadwal buka",
+      "jam", "buka", "tutup", "operasional", "hari kerja", "jadwal buka",
     ])
   ) {
     return (
@@ -199,16 +205,10 @@ export const getBotReply = (question) => {
     );
   }
 
-  // 7. INFORMASI KONTAK
+  // 9. INFORMASI KONTAK
   if (
     containsKeyword(text, [
-      "kontak",
-      "nomor",
-      "telepon",
-      "whatsapp",
-      "wa",
-      "hubungi",
-      "admin",
+      "kontak", "nomor", "telepon", "whatsapp", "wa", "hubungi", "admin",
     ])
   ) {
     return (
@@ -219,16 +219,11 @@ export const getBotReply = (question) => {
     );
   }
 
-  // 8. SAPAAN
+  // 10. SAPAAN
   if (
     containsKeyword(text, [
-      "halo",
-      "hai",
-      "hello",
-      "selamat pagi",
-      "selamat siang",
-      "selamat sore",
-      "assalamualaikum",
+      "halo", "hai", "hello", "selamat pagi", "selamat siang",
+      "selamat sore", "assalamualaikum",
     ])
   ) {
     return (
@@ -240,12 +235,14 @@ export const getBotReply = (question) => {
     );
   }
 
- // 9. FALLBACK JIKA KEYWORD TIDAK DIKENALI
-return (
-  "Maaf, saya belum bisa menemukan informasi yang sesuai dengan pertanyaan tersebut.\n\n" +
-  "Untuk informasi lebih lanjut, silakan hubungi admin kami melalui WhatsApp berikut:\n\n" +
-  "WhatsApp: 0815-3399-639"
-);
+  // 11. FALLBACK JIKA PERTANYAAN TIDAK DIKENALI
+  return (
+    "Mohon maaf, saya belum dapat memahami pertanyaan Anda.\n\n" +
+    "Untuk mendapatkan informasi yang lebih tepat, silakan " +
+    "menghubungi admin NAILAH JAYA melalui WhatsApp berikut:\n\n" +
+    `WhatsApp: ${chatbotData.contacts[0]}\n\n` +
+    "Admin kami akan dengan senang hati membantu Anda. Terima kasih! 😊"
+  );
 };
 
 // Data untuk quick questions chatbot
