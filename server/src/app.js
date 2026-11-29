@@ -5,6 +5,7 @@ import pool from "./config/database.js";
 import packageRoutes from "./routes/packageRoutes.js";
 import branchRoutes from "./routes/branchRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
+import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
@@ -35,14 +36,7 @@ app.use("/api/branches", branchRoutes);
 
 app.use("/api/profile", profileRoutes);
 
-// penangkap error
-app.use((err, req, res, next) => {
-  const status = err.status || 500;
-  if (status === 500) console.error(err);
-  res.status(status).json({
-    success: false,
-    message: status === 500 ? "Terjadi kesalahan pada server" : err.message,
-  });
-});
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;
