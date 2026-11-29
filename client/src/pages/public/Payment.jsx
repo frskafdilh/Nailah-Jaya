@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, QrCode, Wallet, MessageCircle } from "lucide-react";
+import { ArrowLeft, QrCode, Wallet, MessageCircle,} from "lucide-react";
 
 function Payment() {
   const location = useLocation();
@@ -49,6 +49,15 @@ function Payment() {
       maximumFractionDigits: 0,
     }).format(value);
 
+  const handleBack = () => {
+    navigate("/register", {
+      state: {
+        packageName: selectedPackage.name,
+        registration,
+      },
+    });
+  };
+
   const handleWhatsApp = () => {
     const paymentName =
       method === "cash"
@@ -84,9 +93,11 @@ Mohon bantuannya untuk memeriksa pendaftaran saya.
 Terima kasih.
     `.trim();
 
-    const whatsappUrl = `https://wa.me/${adminWhatsApp}?text=${encodeURIComponent(message)}`;
-
-    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    window.open(
+      `https://wa.me/${adminWhatsApp}?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   return (
@@ -95,7 +106,7 @@ Terima kasih.
         <button
           type="button"
           className="payment-back"
-          onClick={() => navigate("/register")}
+          onClick={handleBack}
         >
           <ArrowLeft size={18} />
           Kembali
@@ -208,6 +219,7 @@ Terima kasih.
                       <strong>QRIS NAILAH JAYA</strong>
                       <span>Menunggu QRIS resmi dari mitra</span>
                     </div>
+
                     <p>
                       Setelah QRIS resmi tersedia, lakukan pembayaran
                       sesuai nominal yang dipilih. Kirim bukti pembayaran

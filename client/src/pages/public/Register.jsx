@@ -1,29 +1,52 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-
-const packages = [
-  { id: null, code: "A", name: "Paket A", duration: "3 Hari", price: 450000 },
-  { id: null, code: "B", name: "Paket B", duration: "5 Hari", price: 650000 },
-  { id: null, code: "C", name: "Paket C", duration: "6 Hari", price: 700000 },
-  { id: null, code: "D", name: "Paket D", duration: "7 Hari", price: 800000 },
-  { id: null, code: "E", name: "Paket E", duration: "9 Hari", price: 900000 },
-  { id: null, code: "F", name: "Paket F", duration: "11 Hari", price: 1100000 },
-  { id: null, code: "G", name: "Paket G", duration: "15 Hari", price: 1450000 },
-  { id: null, code: "H", name: "Paket H", duration: "20 Hari", price: 1900000 },
-  { id: null, code: "P", name: "Layanan Privat", duration: "1 Jam", price: 150000 },
-];
 
 function Register() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const [packages, setPackages] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [packageError, setPackageError] = useState("");
+
   const [form, setForm] = useState({
-    name: "",
-    phone: "",
-    address: "",
+    name: location.state?.registration?.name || "",
+    phone: location.state?.registration?.phone || "",
+    address: location.state?.registration?.address || "",
     package: location.state?.packageName || "",
   });
+
+  useEffect(() => {
+    const fetchPackages = async () => {
+      try {
+        const response = await fetch("http://localhost:5000/api/packages");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Gagal mengambil data paket.");
+        }
+
+        setPackages(
+          result.data.map((item) => ({
+            ...item,
+            duration:
+              item.code === "P"
+                ? "1 Jam"
+                : `${item.duration_days} Hari`,
+            price: Number(item.price),
+          }))
+        );
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPackages();
+  }, []);
 
   const selectedPackage = packages.find(
     (item) => item.name === form.package
@@ -36,6 +59,10 @@ function Register() {
       ...prev,
       [name]: value,
     }));
+
+    if (name === "package" && value) {
+      setPackageError("");
+    }
   };
 
   const formatPrice = (price) =>
@@ -47,6 +74,11 @@ function Register() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
+    if (!form.package) {
+      setPackageError("Silakan pilih paket kursus terlebih dahulu.");
+      return;
+    }
 
     if (!selectedPackage) return;
 
@@ -127,21 +159,31 @@ function Register() {
           <div className="form-section">
             <div className="form-group">
               <label htmlFor="package">Paket Kursus</label>
+
               <select
                 id="package"
                 name="package"
                 value={form.package}
                 onChange={handleChange}
                 required
+                disabled={loading || !!error}
               >
                 <option value="">Pilih paket kursus</option>
+
                 {packages.map((item) => (
-                  <option key={item.code} value={item.name}>
+                  <option key={item.id} value={item.name}>
                     {item.name} - {item.duration}
                   </option>
                 ))}
               </select>
+
+              {packageError && (
+                <p className="form-error">{packageError}</p>
+              )}
             </div>
+
+            {loading && <p>Memuat paket kursus...</p>}
+            {error && <p>{error}</p>}
 
             {selectedPackage && (
               <div className="register-price">
@@ -151,7 +193,11 @@ function Register() {
             )}
           </div>
 
-          <button type="submit" className="register-submit">
+          <button
+            type="submit"
+            className="register-submit"
+            disabled={loading || !!error}
+          >
             Lanjut ke Pembayaran
           </button>
         </form>
