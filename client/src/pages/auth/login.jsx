@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   Eye,
   EyeOff,
@@ -9,27 +9,106 @@ import {
 } from "lucide-react";
 
 function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [role, setRole] = useState("siswa");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const navigate = useNavigate();
-
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
 
     if (!email.trim() || !password.trim()) {
-      setError("Email atau nomor HP dan password harus diisi.");
+      setError("Email dan password harus diisi.");
       return;
     }
 
-    if (role === "siswa") {
-      navigate("/student/dashboard");
-    } else {
-      navigate("/mitra/dashboard");
+    try {
+      setLoading(true);
+
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Login gagal. Periksa kembali akun Anda."
+        );
+      }
+
+      const { token, user } = result.data;
+
+      if (user.role !== role) {
+        setError(
+          role === "siswa"
+            ? "Akun ini bukan akun Siswa."
+            : "Akun ini bukan akun Admin."
+        );
+        return;
+      }
+
+      if (user.role === "admin") {
+        localStorage.setItem("token", token);
+        localStorage.setItem("user", JSON.stringify(user));
+        navigate("/dashboard-mitra");
+        return;
+      }
+
+      const registrationResponse = await fetch(
+        "/api/registrations/me",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const registrationResult = await registrationResponse.json();
+
+      if (
+        !registrationResponse.ok ||
+        !registrationResult.success
+      ) {
+        throw new Error(
+          registrationResult.message ||
+            "Gagal memeriksa data pendaftaran."
+        );
+      }
+
+      if (!Array.isArray(registrationResult.data)) {
+        throw new Error("Format data pendaftaran tidak sesuai.");
+      }
+
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
+
+      if (registrationResult.data.length === 0) {
+        navigate("/register", {
+          state: location.state,
+        });
+      } else {
+        navigate("/student/dashboard");
+      }
+    } catch (err) {
+      setError(
+        err.message || "Tidak dapat terhubung ke server."
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -37,7 +116,12 @@ function Login() {
     <main className="login-page">
       <section className="login-card">
         <div className="login-header">
-          <UserRound size={36} color="#e99560" strokeWidth={1.8} />
+          <UserRound
+            size={36}
+            color="#e99560"
+            strokeWidth={1.8}
+          />
+
           <h1>Masuk ke Akun Anda</h1>
           <p>Akses dashboard dengan akun Anda</p>
         </div>
@@ -56,23 +140,24 @@ function Login() {
 
           <button
             type="button"
-            className={role === "mitra" ? "active" : ""}
+            className={role === "admin" ? "active" : ""}
             onClick={() => {
-              setRole("mitra");
+              setRole("admin");
               setError("");
             }}
           >
-            Mitra
+            Admin
           </button>
         </div>
 
         <form onSubmit={handleLogin} className="login-form">
           <div className="login-input-group">
             <Mail className="login-input-icon" size={20} />
+
             <input
               id="email"
-              type="text"
-              placeholder="Email atau Nomor HP"
+              type="email"
+              placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -80,7 +165,10 @@ function Login() {
           </div>
 
           <div className="login-input-group password-field">
-            <LockKeyhole className="login-input-icon" size={20} />
+            <LockKeyhole
+              className="login-input-icon"
+              size={20}
+            />
 
             <input
               id="password"
@@ -97,7 +185,9 @@ function Login() {
               className="password-toggle"
               onClick={() => setShowPassword(!showPassword)}
               aria-label={
-                showPassword ? "Sembunyikan password" : "Lihat password"
+                showPassword
+                  ? "Sembunyikan password"
+                  : "Lihat password"
               }
             >
               {showPassword ? (
@@ -108,17 +198,28 @@ function Login() {
             </button>
           </div>
 
-          {error && <p className="login-error">{error}</p>}
+          {error && (
+            <p className="login-error">{error}</p>
+          )}
 
-          <button type="submit" className="login-button">
-            Login 
+          <button
+            type="submit"
+            className="login-button"
+            disabled={loading}
+          >
+            {loading ? "Memproses..." : "Login"}
           </button>
         </form>
 
         {role === "siswa" && (
           <p className="login-register">
             Belum punya akun?{" "}
-            <Link to="/register">Daftar sekarang</Link>
+            <Link
+              to="/register-account"
+              state={location.state}
+            >
+              Daftar sekarang
+            </Link>
           </p>
         )}
 

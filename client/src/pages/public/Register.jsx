@@ -2,54 +2,109 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
+const API_URL = "/api";
+
+function getUserData() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "{}");
+  } catch {
+    return {};
+  }
+}
+
 function Register() {
   const location = useLocation();
   const navigate = useNavigate();
 
   const [packages, setPackages] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [packageError, setPackageError] = useState("");
+  const [branches, setBranches] = useState([]);
 
-  const [form, setForm] = useState({
-    name: location.state?.registration?.name || "",
-    phone: location.state?.registration?.phone || "",
-    address: location.state?.registration?.address || "",
-    package: location.state?.packageName || "",
+  const [form, setForm] = useState(() => {
+    const user = getUserData();
+
+    return {
+      name: user.name || "",
+      phone: user.phone || "",
+      branchId: "",
+      packageId: location.state?.packageId
+        ? String(location.state.packageId)
+        : "",
+    };
   });
 
-  useEffect(() => {
-    const fetchPackages = async () => {
-      try {
-        const response = await fetch("http://localhost:5000/api/packages");
-        const result = await response.json();
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-        if (!response.ok || !result.success) {
-          throw new Error(result.message || "Gagal mengambil data paket.");
+  const token = localStorage.getItem("token");
+
+  useEffect(() => {
+    if (!token) {
+      navigate("/login", {
+        replace: true,
+        state: location.state,
+      });
+      return;
+    }
+
+    const fetchData = async () => {
+      try {
+        const [packageResponse, branchResponse] = await Promise.all([
+          fetch(`${API_URL}/packages`),
+          fetch(`${API_URL}/branches`),
+        ]);
+
+        const packageResult = await packageResponse.json();
+        const branchResult = await branchResponse.json();
+
+        if (!packageResponse.ok || !packageResult.success) {
+          throw new Error(
+            packageResult.message || "Gagal mengambil data paket kursus."
+          );
         }
 
-        setPackages(
-          result.data.map((item) => ({
-            ...item,
-            duration:
-              item.code === "P"
-                ? "1 Jam"
-                : `${item.duration_days} Hari`,
-            price: Number(item.price),
-          }))
+        if (!branchResponse.ok || !branchResult.success) {
+          throw new Error(
+            branchResult.message || "Gagal mengambil data cabang."
+          );
+        }
+
+        const packageData = packageResult.data.map((item) => ({
+          ...item,
+          duration:
+            item.code === "P"
+              ? "1 Jam"
+              : `${item.duration_days} Hari`,
+          price: Number(item.price),
+        }));
+
+        setPackages(packageData);
+        setBranches(branchResult.data);
+
+        const selectedPackage = packageData.find(
+          (item) =>
+            String(item.id) === String(location.state?.packageId) ||
+            item.name === location.state?.packageName
         );
+
+        if (selectedPackage) {
+          setForm((prev) => ({
+            ...prev,
+            packageId: String(selectedPackage.id),
+          }));
+        }
       } catch (err) {
-        setError(err.message);
+        setError(err.message || "Gagal memuat data pendaftaran.");
       } finally {
         setLoading(false);
       }
     };
 
-    fetchPackages();
-  }, []);
+    fetchData();
+  }, [token, navigate, location.state]);
 
   const selectedPackage = packages.find(
-    (item) => item.name === form.package
+    (item) => String(item.id) === form.packageId
   );
 
   const handleChange = (e) => {
@@ -60,9 +115,7 @@ function Register() {
       [name]: value,
     }));
 
-    if (name === "package" && value) {
-      setPackageError("");
-    }
+    setError("");
   };
 
   const formatPrice = (price) =>
@@ -72,22 +125,105 @@ function Register() {
       maximumFractionDigits: 0,
     }).format(price);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
-    if (!form.package) {
-      setPackageError("Silakan pilih paket kursus terlebih dahulu.");
+    if (!token) {
+      navigate("/login", {
+        state: location.state,
+      });
       return;
     }
 
-    if (!selectedPackage) return;
+    if (!form.name.trim() || !form.phone.trim()) {
+      setError("Nama dan nomor WhatsApp wajib diisi.");
+      return;
+    }
 
-    navigate("/payment", {
-      state: {
-        registration: form,
-        selectedPackage,
-      },
-    });
+    if (!form.branchId || !form.packageId) {
+      setError("Silakan pilih cabang dan paket kursus.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+
+      const profileResponse = await fetch(`${API_URL}/profile`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+        }),
+      });
+
+      const profileResult = await profileResponse.json();
+
+      if (!profileResponse.ok || !profileResult.success) {
+        throw new Error(
+          profileResult.message || "Gagal memperbarui profil siswa."
+        );
+      }
+
+      const updatedUser = {
+        ...getUserData(),
+        ...profileResult.data,
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+      };
+
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+
+      const registrationResponse = await fetch(
+        `${API_URL}/registrations`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            package_id: Number(form.packageId),
+            branch_id: Number(form.branchId),
+            notes: "",
+          }),
+        }
+      );
+
+      const registrationResult = await registrationResponse.json();
+
+      if (!registrationResponse.ok || !registrationResult.success) {
+        throw new Error(
+          registrationResult.message || "Gagal menyimpan pendaftaran."
+        );
+      }
+
+      const selectedBranch = branches.find(
+        (item) => String(item.id) === form.branchId
+      );
+
+      navigate("/payment", {
+        state: {
+          registration: {
+            ...registrationResult.data,
+            name: form.name.trim(),
+            phone: form.phone.trim(),
+            branch_name: selectedBranch?.name,
+          },
+          selectedPackage,
+        },
+      });
+    } catch (err) {
+      setError(
+        err.message || "Tidak dapat menyimpan pendaftaran."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -142,48 +278,48 @@ function Register() {
                 required
               />
             </div>
-
-            <div className="form-group">
-              <label htmlFor="address">Alamat</label>
-              <textarea
-                id="address"
-                name="address"
-                placeholder="Masukkan alamat lengkap"
-                value={form.address}
-                onChange={handleChange}
-                required
-              />
-            </div>
           </div>
 
           <div className="form-section">
             <div className="form-group">
-              <label htmlFor="package">Paket Kursus</label>
-
+              <label htmlFor="branchId">Cabang Kursus</label>
               <select
-                id="package"
-                name="package"
-                value={form.package}
+                id="branchId"
+                name="branchId"
+                value={form.branchId}
                 onChange={handleChange}
                 required
-                disabled={loading || !!error}
+                disabled={loading || submitting}
+              >
+                <option value="">Pilih cabang kursus</option>
+
+                {branches.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="packageId">Paket Kursus</label>
+              <select
+                id="packageId"
+                name="packageId"
+                value={form.packageId}
+                onChange={handleChange}
+                required
+                disabled={loading || submitting}
               >
                 <option value="">Pilih paket kursus</option>
 
                 {packages.map((item) => (
-                  <option key={item.id} value={item.name}>
+                  <option key={item.id} value={item.id}>
                     {item.name} - {item.duration}
                   </option>
                 ))}
               </select>
-
-              {packageError && (
-                <p className="form-error">{packageError}</p>
-              )}
             </div>
-
-            {loading && <p>Memuat paket kursus...</p>}
-            {error && <p>{error}</p>}
 
             {selectedPackage && (
               <div className="register-price">
@@ -193,12 +329,18 @@ function Register() {
             )}
           </div>
 
+          {loading && <p>Memuat data pendaftaran...</p>}
+
+          {error && <p className="form-error">{error}</p>}
+
           <button
             type="submit"
             className="register-submit"
-            disabled={loading || !!error}
+            disabled={loading || submitting}
           >
-            Lanjut ke Pembayaran
+            {submitting
+              ? "Menyimpan Pendaftaran..."
+              : "Lanjut ke Pembayaran"}
           </button>
         </form>
       </div>
