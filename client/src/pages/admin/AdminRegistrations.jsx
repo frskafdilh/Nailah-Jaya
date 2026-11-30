@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   Users,
@@ -8,82 +8,147 @@ import {
   XCircle,
   X,
   Eye,
+  RefreshCw,
 } from "lucide-react";
+import { apiRequest } from "../../services/api";
+
+const STATUS_LABELS = {
+  menunggu: "Menunggu",
+  diterima: "Diterima",
+  ditolak: "Ditolak",
+  batal: "Dibatalkan",
+};
+
+function formatDate(value) {
+  if (!value) return "-";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
 
 function AdminRegistrations() {
-  const [registrations, setRegistrations] = useState([
-    {
-      id: 1,
-      name: "Andi Saputra",
-      phone: "081234567890",
-      package: "Paket A",
-      date: "28 November 2026",
-      status: "Menunggu",
-    },
-    {
-      id: 2,
-      name: "Budi Santoso",
-      phone: "081234567891",
-      package: "Paket C",
-      date: "28 November 2026",
-      status: "Diterima",
-    },
-    {
-      id: 3,
-      name: "Citra Lestari",
-      phone: "081234567892",
-      package: "Paket B",
-      date: "27 November 2026",
-      status: "Ditolak",
-    },
-  ]);
-
+  const [registrations, setRegistrations] = useState([]);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("Semua");
+  const [filter, setFilter] = useState("semua");
   const [selectedRegistration, setSelectedRegistration] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  const updateStatus = (id, newStatus) => {
-    setRegistrations((previous) =>
-      previous.map((item) =>
-        item.id === id ? { ...item, status: newStatus } : item
-      )
-    );
+  const loadRegistrations = async () => {
+    setLoading(true);
+    setError("");
 
-    setSelectedRegistration((previous) =>
-      previous?.id === id
-        ? { ...previous, status: newStatus }
-        : previous
-    );
+    try {
+      const result = await apiRequest("/registrations?limit=100");
+      const rows = Array.isArray(result.data) ? result.data : [];
+
+      setRegistrations(rows);
+
+      setSelectedRegistration((current) => {
+        if (!current) return null;
+        return rows.find((item) => item.id === current.id) || null;
+      });
+    } catch (err) {
+      setError(err.message || "Gagal mengambil data pendaftaran.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const filteredRegistrations = registrations.filter((item) => {
-    const matchesSearch =
-      item.name.toLowerCase().includes(search.toLowerCase()) ||
-      item.phone.includes(search);
+  useEffect(() => {
+    loadRegistrations();
+  }, []);
 
-    const matchesFilter =
-      filter === "Semua" || item.status === filter;
+  const updateStatus = async (id, newStatus) => {
+    const current = registrations.find((item) => item.id === id);
+    if (!current || current.status === newStatus) return;
 
-    return matchesSearch && matchesFilter;
-  });
+    setUpdatingId(id);
+    setError("");
+    setNotice("");
+
+    try {
+      const result = await apiRequest(`/registrations/${id}/status`, {
+        method: "PUT",
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      const updated = result.data;
+
+      setRegistrations((previous) =>
+        previous.map((item) => (item.id === id ? updated : item))
+      );
+
+      setSelectedRegistration((previous) =>
+        previous?.id === id ? updated : previous
+      );
+
+      setNotice(result.message || "Status pendaftaran berhasil diperbarui.");
+    } catch (err) {
+      setError(err.message || "Gagal memperbarui status pendaftaran.");
+      await loadRegistrations();
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const filteredRegistrations = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+
+    return registrations.filter((item) => {
+      const matchesSearch =
+        (item.student_name || "").toLowerCase().includes(keyword) ||
+        (item.student_phone || "").toLowerCase().includes(keyword) ||
+        (item.student_email || "").toLowerCase().includes(keyword) ||
+        (item.package_name || "").toLowerCase().includes(keyword);
+
+      const matchesFilter =
+        filter === "semua" || item.status === filter;
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [registrations, search, filter]);
 
   const total = registrations.length;
   const waiting = registrations.filter(
-    (item) => item.status === "Menunggu"
+    (item) => item.status === "menunggu"
   ).length;
   const accepted = registrations.filter(
-    (item) => item.status === "Diterima"
+    (item) => item.status === "diterima"
   ).length;
   const rejected = registrations.filter(
-    (item) => item.status === "Ditolak"
+    (item) => item.status === "ditolak"
   ).length;
 
   return (
     <div style={{ padding: "30px", fontFamily: "Arial, sans-serif" }}>
-      <div style={{ marginBottom: "25px" }}>
-        <h1>Pengelolaan Pendaftaran</h1>
-        <p>Kelola data pendaftaran kursus mengemudi NAILAH JAYA.</p>
+      <div style={pageHeaderStyle}>
+        <div>
+          <h1>Pengelolaan Pendaftaran</h1>
+          <p>Kelola data pendaftaran kursus mengemudi NAILAH JAYA.</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={loadRegistrations}
+          disabled={loading}
+          style={refreshButtonStyle}
+        >
+          <RefreshCw size={16} />
+          {loading ? "Memuat..." : "Refresh"}
+        </button>
       </div>
+
+      {error && <div style={errorStyle}>{error}</div>}
+      {notice && <div style={successStyle}>{notice}</div>}
 
       <div style={statsGridStyle}>
         <StatCard title="Total Pendaftar" value={total} icon={<Users />} />
@@ -99,7 +164,7 @@ function AdminRegistrations() {
           <div style={searchWrapperStyle}>
             <Search size={18} color="#777" />
             <input
-              placeholder="Cari nama atau nomor WhatsApp..."
+              placeholder="Cari nama, WhatsApp, email, atau paket..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={searchInputStyle}
@@ -111,10 +176,11 @@ function AdminRegistrations() {
             onChange={(e) => setFilter(e.target.value)}
             style={selectStyle}
           >
-            <option>Semua</option>
-            <option>Menunggu</option>
-            <option>Diterima</option>
-            <option>Ditolak</option>
+            <option value="semua">Semua Status</option>
+            <option value="menunggu">Menunggu</option>
+            <option value="diterima">Diterima</option>
+            <option value="ditolak">Ditolak</option>
+            <option value="batal">Dibatalkan</option>
           </select>
         </div>
 
@@ -133,59 +199,72 @@ function AdminRegistrations() {
             </thead>
 
             <tbody>
-              {filteredRegistrations.map((item) => (
-                <tr key={item.id}>
-                  <td style={cellStyle}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedRegistration(item)}
-                      style={nameButtonStyle}
-                    >
-                      {item.name}
-                    </button>
-                  </td>
-
-                  <td style={cellStyle}>{item.phone}</td>
-                  <td style={cellStyle}>{item.package}</td>
-                  <td style={cellStyle}>{item.date}</td>
-
-                  <td style={cellStyle}>
-                    <StatusBadge status={item.status} />
-                  </td>
-
-                  <td style={cellStyle}>
-                    <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                      <button
-                        type="button"
-                        title="Lihat detail"
-                        onClick={() => setSelectedRegistration(item)}
-                        style={detailButtonStyle}
-                      >
-                        <Eye size={17} />
-                      </button>
-
-                      <select
-                        value={item.status}
-                        onChange={(e) =>
-                          updateStatus(item.id, e.target.value)
-                        }
-                        style={selectStyle}
-                      >
-                        <option>Menunggu</option>
-                        <option>Diterima</option>
-                        <option>Ditolak</option>
-                      </select>
-                    </div>
+              {loading ? (
+                <tr>
+                  <td colSpan="6" style={emptyCellStyle}>
+                    Memuat data pendaftaran...
                   </td>
                 </tr>
-              ))}
-
-              {filteredRegistrations.length === 0 && (
+              ) : filteredRegistrations.length === 0 ? (
                 <tr>
                   <td colSpan="6" style={emptyCellStyle}>
                     Data pendaftar tidak ditemukan.
                   </td>
                 </tr>
+              ) : (
+                filteredRegistrations.map((item) => (
+                  <tr key={item.id}>
+                    <td style={cellStyle}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRegistration(item)}
+                        style={nameButtonStyle}
+                      >
+                        {item.student_name || "-"}
+                      </button>
+                    </td>
+
+                    <td style={cellStyle}>{item.student_phone || "-"}</td>
+                    <td style={cellStyle}>{item.package_name || "-"}</td>
+                    <td style={cellStyle}>{formatDate(item.registered_at)}</td>
+
+                    <td style={cellStyle}>
+                      <StatusBadge status={item.status} />
+                    </td>
+
+                    <td style={cellStyle}>
+                      <div style={actionGroupStyle}>
+                        <button
+                          type="button"
+                          title="Lihat detail"
+                          onClick={() => setSelectedRegistration(item)}
+                          style={detailButtonStyle}
+                        >
+                          <Eye size={17} />
+                        </button>
+
+                        <select
+                          aria-label={`Ubah status ${item.student_name}`}
+                          value={item.status}
+                          disabled={
+                            updatingId === item.id ||
+                            item.status === "ditolak" ||
+                            item.status === "batal"
+                          }
+                          onChange={(e) =>
+                            updateStatus(item.id, e.target.value)
+                          }
+                          style={selectStyle}
+                        >
+                          <option value="menunggu">Menunggu</option>
+                          <option value="diterima">Diterima</option>
+                          <option value="ditolak">Ditolak</option>
+                          <option value="batal">Dibatalkan</option>
+                        </select>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -197,10 +276,7 @@ function AdminRegistrations() {
           style={overlayStyle}
           onClick={() => setSelectedRegistration(null)}
         >
-          <div
-            style={modalStyle}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
             <div style={modalHeaderStyle}>
               <div>
                 <h2 style={{ margin: 0 }}>Detail Pendaftar</h2>
@@ -220,21 +296,34 @@ function AdminRegistrations() {
             </div>
 
             <div style={detailListStyle}>
+              <DetailItem label="ID Pendaftaran" value={selectedRegistration.id} />
               <DetailItem
                 label="Nama Pendaftar"
-                value={selectedRegistration.name}
+                value={selectedRegistration.student_name}
+              />
+              <DetailItem
+                label="Email"
+                value={selectedRegistration.student_email}
               />
               <DetailItem
                 label="Nomor WhatsApp"
-                value={selectedRegistration.phone}
+                value={selectedRegistration.student_phone}
               />
               <DetailItem
                 label="Paket Kursus"
-                value={selectedRegistration.package}
+                value={selectedRegistration.package_name}
+              />
+              <DetailItem
+                label="Cabang"
+                value={selectedRegistration.branch_name}
               />
               <DetailItem
                 label="Tanggal Pendaftaran"
-                value={selectedRegistration.date}
+                value={formatDate(selectedRegistration.registered_at)}
+              />
+              <DetailItem
+                label="Catatan"
+                value={selectedRegistration.notes || "-"}
               />
 
               <div style={detailItemStyle}>
@@ -262,9 +351,7 @@ function AdminRegistrations() {
 function StatCard({ title, value, icon }) {
   return (
     <div style={statCardStyle}>
-      <div style={{ color: "#d88c54", marginBottom: "10px" }}>
-        {icon}
-      </div>
+      <div style={{ color: "#d88c54", marginBottom: "10px" }}>{icon}</div>
       <p style={{ margin: "0 0 8px", color: "#666" }}>{title}</p>
       <h2 style={{ margin: 0 }}>{value}</h2>
     </div>
@@ -273,19 +360,15 @@ function StatCard({ title, value, icon }) {
 
 function StatusBadge({ status }) {
   const colors = {
-    Menunggu: { background: "#fff4df", color: "#b7791f" },
-    Diterima: { background: "#e5f7ed", color: "#25834e" },
-    Ditolak: { background: "#fde8e8", color: "#c53030" },
+    menunggu: { background: "#fff4df", color: "#b7791f" },
+    diterima: { background: "#e5f7ed", color: "#25834e" },
+    ditolak: { background: "#fde8e8", color: "#c53030" },
+    batal: { background: "#eeeeee", color: "#666666" },
   };
 
   return (
-    <span
-      style={{
-        ...badgeStyle,
-        ...(colors[status] || {}),
-      }}
-    >
-      {status}
+    <span style={{ ...badgeStyle, ...(colors[status] || {}) }}>
+      {STATUS_LABELS[status] || status || "-"}
     </span>
   );
 }
@@ -294,10 +377,46 @@ function DetailItem({ label, value }) {
   return (
     <div style={detailItemStyle}>
       <span style={detailLabelStyle}>{label}</span>
-      <strong style={{ color: "#333" }}>{value}</strong>
+      <strong style={{ color: "#333" }}>{value ?? "-"}</strong>
     </div>
   );
 }
+
+const pageHeaderStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "15px",
+  flexWrap: "wrap",
+  marginBottom: "25px",
+};
+
+const refreshButtonStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: "8px",
+  padding: "10px 14px",
+  border: "1px solid #ddd",
+  borderRadius: "8px",
+  background: "white",
+  cursor: "pointer",
+};
+
+const errorStyle = {
+  padding: "12px 15px",
+  marginBottom: "15px",
+  borderRadius: "8px",
+  background: "#fde8e8",
+  color: "#b42318",
+};
+
+const successStyle = {
+  padding: "12px 15px",
+  marginBottom: "15px",
+  borderRadius: "8px",
+  background: "#e5f7ed",
+  color: "#25834e",
+};
 
 const statsGridStyle = {
   display: "grid",
@@ -387,6 +506,12 @@ const nameButtonStyle = {
   textAlign: "left",
 };
 
+const actionGroupStyle = {
+  display: "flex",
+  gap: "8px",
+  alignItems: "center",
+};
+
 const detailButtonStyle = {
   display: "flex",
   alignItems: "center",
@@ -421,6 +546,8 @@ const overlayStyle = {
 const modalStyle = {
   width: "100%",
   maxWidth: "480px",
+  maxHeight: "90vh",
+  overflowY: "auto",
   background: "white",
   borderRadius: "14px",
   padding: "24px",

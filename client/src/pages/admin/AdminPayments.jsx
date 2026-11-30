@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CreditCard,
   Search,
@@ -9,82 +9,94 @@ import {
   Banknote,
   Eye,
   X,
+  RefreshCw,
 } from "lucide-react";
+import { apiRequest } from "../../services/api";
 
-const initialPayments = [
-  {
-    id: 1,
-    name: "Andi Saputra",
-    package: "Paket Mobil",
-    amount: 1500000,
-    method: "Transfer Bank",
-    date: "2026-11-20",
-    status: "Menunggu",
-  },
-  {
-    id: 2,
-    name: "Siti Rahma",
-    package: "Paket Motor",
-    amount: 800000,
-    method: "QRIS",
-    date: "2026-11-21",
-    status: "Lunas",
-  },
-  {
-    id: 3,
-    name: "Budi Santoso",
-    package: "Paket Mobil",
-    amount: 1500000,
-    method: "Transfer Bank",
-    date: "2026-11-22",
-    status: "Ditolak",
-  },
-  {
-    id: 4,
-    name: "Dewi Lestari",
-    package: "Paket Motor",
-    amount: 800000,
-    method: "Tunai",
-    date: "2026-11-23",
-    status: "Menunggu",
-  },
-];
+const normalizePayment = (item) => ({
+  id: item.id,
+  registrationId: item.registration_id,
+  name: item.student_name || item.name || "Nama tidak tersedia",
+  package: item.package_name || item.package || "-",
+  amount: Number(item.amount || 0),
+  method: item.payment_type || item.method || "-",
+  date: item.payment_date || item.paid_at || item.created_at || null,
+  status: String(item.verification_status || "pending").toLowerCase(),
+  paymentStatus: item.payment_status || "-",
+  notes: item.notes || "-",
+  studentId: item.student_id,
+});
+
+const statusLabels = {
+  pending: "Menunggu Verifikasi",
+  terverifikasi: "Terverifikasi",
+  ditolak: "Ditolak",
+};
 
 function AdminPayments() {
-  const [payments, setPayments] = useState(initialPayments);
+  const [payments, setPayments] = useState([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Semua");
-
   const [selectedPaymentId, setSelectedPaymentId] = useState(null);
   const [pendingChange, setPendingChange] = useState(null);
 
-  const filteredPayments = payments.filter((payment) => {
-    const keyword = search.toLowerCase();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-    const matchesSearch =
-      payment.name.toLowerCase().includes(keyword) ||
-      payment.package.toLowerCase().includes(keyword) ||
-      String(payment.id).includes(keyword);
+  const loadPayments = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-    const matchesFilter =
-      filter === "Semua" || payment.status === filter;
+      const response = await apiRequest("/payments");
+      const rows = Array.isArray(response.data)
+        ? response.data
+        : response.data?.rows || [];
 
-    return matchesSearch && matchesFilter;
-  });
+      setPayments(rows.map(normalizePayment));
+    } catch (err) {
+      setError(err.message || "Gagal mengambil data pembayaran.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPayments();
+  }, []);
+
+  const filteredPayments = useMemo(() => {
+    return payments.filter((payment) => {
+      const keyword = search.toLowerCase();
+
+      const matchesSearch =
+        payment.name.toLowerCase().includes(keyword) ||
+        payment.package.toLowerCase().includes(keyword) ||
+        String(payment.id).includes(keyword);
+
+      const matchesFilter =
+        filter === "Semua" || payment.status === filter;
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [payments, search, filter]);
 
   const totalPayments = payments.length;
 
-  const paidPayments = payments.filter(
-    (payment) => payment.status === "Lunas"
-  ).length;
+  const verifiedPayments = payments.filter(
+    (payment) => payment.status === "terverifikasi"
+  );
 
   const pendingPayments = payments.filter(
-    (payment) => payment.status === "Menunggu"
+    (payment) => payment.status === "pending"
   ).length;
 
-  const totalIncome = payments
-    .filter((payment) => payment.status === "Lunas")
-    .reduce((total, payment) => total + payment.amount, 0);
+  const totalIncome = verifiedPayments.reduce(
+    (total, payment) => total + payment.amount,
+    0
+  );
 
   const selectedPayment = payments.find(
     (payment) => payment.id === selectedPaymentId
@@ -95,29 +107,19 @@ function AdminPayments() {
       style: "currency",
       currency: "IDR",
       maximumFractionDigits: 0,
-    }).format(amount);
+    }).format(Number(amount || 0));
 
   const formatDate = (dateString) => {
     if (!dateString) return "-";
 
-    const [year, month, day] = dateString.split("-");
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return "-";
 
-    const monthNames = [
-      "Januari",
-      "Februari",
-      "Maret",
-      "April",
-      "Mei",
-      "Juni",
-      "Juli",
-      "Agustus",
-      "September",
-      "Oktober",
-      "November",
-      "Desember",
-    ];
-
-    return `${Number(day)} ${monthNames[Number(month) - 1]} ${year}`;
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(date);
   };
 
   const requestStatusChange = (payment, newStatus) => {
@@ -132,35 +134,62 @@ function AdminPayments() {
     });
   };
 
-  const confirmStatusChange = () => {
-    if (!pendingChange) return;
+  const confirmStatusChange = async () => {
+    if (!pendingChange || saving) return;
 
-    setPayments((currentPayments) =>
-      currentPayments.map((payment) =>
-        payment.id === pendingChange.id
-          ? { ...payment, status: pendingChange.newStatus }
-          : payment
-      )
-    );
+    try {
+      setSaving(true);
+      setError("");
+      setNotice("");
 
-    setPendingChange(null);
+      await apiRequest(`/payments/${pendingChange.id}/verify`, {
+        method: "PUT",
+        body: JSON.stringify({
+          action: pendingChange.newStatus,
+          notes:
+            pendingChange.newStatus === "terverifikasi"
+              ? "Pembayaran telah diverifikasi oleh admin."
+              : "Pembayaran ditolak oleh admin.",
+        }),
+      });
+
+      setNotice(
+        `Status pembayaran ${pendingChange.name} berhasil diperbarui.`
+      );
+
+      setPendingChange(null);
+      await loadPayments();
+    } catch (err) {
+      setError(err.message || "Gagal memperbarui status pembayaran.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div style={styles.container}>
-      {/* HEADER */}
       <div style={styles.header}>
         <div>
           <h1 style={styles.title}>Manajemen Pembayaran</h1>
           <p style={styles.subtitle}>
-            Kelola dan pantau pembayaran peserta kursus.
+            Kelola dan verifikasi pembayaran peserta kursus.
           </p>
         </div>
 
-        <CreditCard size={34} color="#2563eb" />
+        <button
+          type="button"
+          onClick={loadPayments}
+          style={styles.refreshButton}
+          disabled={loading}
+        >
+          <RefreshCw size={17} />
+          Muat Ulang
+        </button>
       </div>
 
-      {/* STATISTIK */}
+      {error && <div style={styles.errorBox}>{error}</div>}
+      {notice && <div style={styles.noticeBox}>{notice}</div>}
+
       <div style={styles.stats}>
         <StatCard
           title="Total Transaksi"
@@ -168,21 +197,18 @@ function AdminPayments() {
           icon={<Banknote size={24} />}
           color="#2563eb"
         />
-
         <StatCard
-          title="Pembayaran Lunas"
-          value={paidPayments}
+          title="Terverifikasi"
+          value={verifiedPayments.length}
           icon={<CheckCircle size={24} />}
           color="#15803d"
         />
-
         <StatCard
-          title="Menunggu Konfirmasi"
+          title="Menunggu Verifikasi"
           value={pendingPayments}
           icon={<Clock size={24} />}
           color="#d97706"
         />
-
         <StatCard
           title="Total Pemasukan"
           value={formatRupiah(totalIncome)}
@@ -191,12 +217,10 @@ function AdminPayments() {
         />
       </div>
 
-      {/* TABEL PEMBAYARAN */}
       <div style={styles.panel}>
         <div style={styles.toolbar}>
           <div style={styles.searchBox}>
             <Search size={18} color="#64748b" />
-
             <input
               style={styles.searchInput}
               type="text"
@@ -212,9 +236,9 @@ function AdminPayments() {
             onChange={(event) => setFilter(event.target.value)}
           >
             <option value="Semua">Semua Status</option>
-            <option value="Menunggu">Menunggu</option>
-            <option value="Lunas">Lunas</option>
-            <option value="Ditolak">Ditolak</option>
+            <option value="pending">Menunggu Verifikasi</option>
+            <option value="terverifikasi">Terverifikasi</option>
+            <option value="ditolak">Ditolak</option>
           </select>
         </div>
 
@@ -229,7 +253,7 @@ function AdminPayments() {
                   "Jumlah",
                   "Metode",
                   "Tanggal",
-                  "Status",
+                  "Status Verifikasi",
                   "Aksi",
                 ].map((heading) => (
                   <th key={heading} style={styles.th}>
@@ -240,33 +264,32 @@ function AdminPayments() {
             </thead>
 
             <tbody>
-              {filteredPayments.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td style={styles.empty} colSpan="8">
+                    Memuat data pembayaran...
+                  </td>
+                </tr>
+              ) : filteredPayments.length > 0 ? (
                 filteredPayments.map((payment) => (
                   <tr key={payment.id}>
                     <td style={styles.td}>
-                      <strong>TRX-{String(payment.id).padStart(4, "0")}</strong>
+                      <strong>
+                        TRX-{String(payment.id).padStart(4, "0")}
+                      </strong>
                     </td>
-
                     <td style={styles.td}>
                       <strong>{payment.name}</strong>
                     </td>
-
                     <td style={styles.td}>{payment.package}</td>
-
                     <td style={styles.td}>
                       {formatRupiah(payment.amount)}
                     </td>
-
                     <td style={styles.td}>{payment.method}</td>
-
-                    <td style={styles.td}>
-                      {formatDate(payment.date)}
-                    </td>
-
+                    <td style={styles.td}>{formatDate(payment.date)}</td>
                     <td style={styles.td}>
                       <StatusBadge status={payment.status} />
                     </td>
-
                     <td style={styles.td}>
                       <div style={styles.actionGroup}>
                         <button
@@ -281,16 +304,16 @@ function AdminPayments() {
                         <select
                           style={styles.actionSelect}
                           value={payment.status}
+                          disabled={
+                            payment.status !== "pending" || saving
+                          }
                           onChange={(event) =>
-                            requestStatusChange(
-                              payment,
-                              event.target.value
-                            )
+                            requestStatusChange(payment, event.target.value)
                           }
                         >
-                          <option value="Menunggu">Menunggu</option>
-                          <option value="Lunas">Lunas</option>
-                          <option value="Ditolak">Ditolak</option>
+                          <option value="pending">Menunggu</option>
+                          <option value="terverifikasi">Verifikasi</option>
+                          <option value="ditolak">Tolak</option>
                         </select>
                       </div>
                     </td>
@@ -309,7 +332,6 @@ function AdminPayments() {
         </div>
       </div>
 
-      {/* MODAL DETAIL */}
       {selectedPayment && (
         <div
           style={styles.overlay}
@@ -342,36 +364,29 @@ function AdminPayments() {
                 label="ID Transaksi"
                 value={`TRX-${String(selectedPayment.id).padStart(4, "0")}`}
               />
-
-              <DetailItem
-                label="Nama Peserta"
-                value={selectedPayment.name}
-              />
-
-              <DetailItem
-                label="Paket Kursus"
-                value={selectedPayment.package}
-              />
-
+              <DetailItem label="Nama Peserta" value={selectedPayment.name} />
+              <DetailItem label="Paket Kursus" value={selectedPayment.package} />
               <DetailItem
                 label="Jumlah Pembayaran"
                 value={formatRupiah(selectedPayment.amount)}
               />
-
               <DetailItem
                 label="Metode Pembayaran"
                 value={selectedPayment.method}
               />
-
               <DetailItem
                 label="Tanggal Pembayaran"
                 value={formatDate(selectedPayment.date)}
               />
-
+              <DetailItem
+                label="Status Tagihan"
+                value={selectedPayment.paymentStatus}
+              />
               <div style={styles.detailItem}>
-                <span style={styles.detailLabel}>Status Pembayaran</span>
+                <span style={styles.detailLabel}>Status Verifikasi</span>
                 <StatusBadge status={selectedPayment.status} />
               </div>
+              <DetailItem label="Catatan" value={selectedPayment.notes} />
             </div>
 
             <div style={styles.modalFooter}>
@@ -387,11 +402,10 @@ function AdminPayments() {
         </div>
       )}
 
-      {/* MODAL KONFIRMASI STATUS */}
       {pendingChange && (
         <div
           style={styles.overlay}
-          onClick={() => setPendingChange(null)}
+          onClick={() => !saving && setPendingChange(null)}
         >
           <div
             style={styles.confirmModal}
@@ -402,14 +416,14 @@ function AdminPayments() {
             </div>
 
             <h2 style={styles.confirmTitle}>
-              Konfirmasi Perubahan Status
+              Konfirmasi Verifikasi
             </h2>
 
             <p style={styles.confirmText}>
-              Apakah kamu yakin ingin mengubah status pembayaran{" "}
+              Yakin ingin mengubah status pembayaran{" "}
               <strong>{pendingChange.name}</strong> dari{" "}
-              <strong>{pendingChange.oldStatus}</strong> menjadi{" "}
-              <strong>{pendingChange.newStatus}</strong>?
+              <strong>{statusLabels[pendingChange.oldStatus]}</strong> menjadi{" "}
+              <strong>{statusLabels[pendingChange.newStatus]}</strong>?
             </p>
 
             <p style={styles.confirmAmount}>
@@ -421,16 +435,17 @@ function AdminPayments() {
                 type="button"
                 onClick={() => setPendingChange(null)}
                 style={styles.cancelButton}
+                disabled={saving}
               >
                 Batal
               </button>
-
               <button
                 type="button"
                 onClick={confirmStatusChange}
                 style={styles.confirmButton}
+                disabled={saving}
               >
-                Ya, Konfirmasi
+                {saving ? "Menyimpan..." : "Ya, Konfirmasi"}
               </button>
             </div>
           </div>
@@ -447,38 +462,30 @@ function StatCard({ title, value, icon, color }) {
         <p style={styles.statTitle}>{title}</p>
         <h2 style={styles.statValue}>{value}</h2>
       </div>
-
-      <div style={{ ...styles.statIcon, color }}>
-        {icon}
-      </div>
+      <div style={{ ...styles.statIcon, color }}>{icon}</div>
     </div>
   );
 }
 
 function StatusBadge({ status }) {
   const colors = {
-    Lunas: {
+    terverifikasi: {
       color: "#15803d",
       backgroundColor: "#dcfce7",
     },
-    Menunggu: {
+    pending: {
       color: "#b45309",
       backgroundColor: "#fef3c7",
     },
-    Ditolak: {
+    ditolak: {
       color: "#b91c1c",
       backgroundColor: "#fee2e2",
     },
   };
 
   return (
-    <span
-      style={{
-        ...styles.status,
-        ...(colors[status] || {}),
-      }}
-    >
-      {status}
+    <span style={{ ...styles.status, ...(colors[status] || {}) }}>
+      {statusLabels[status] || status || "-"}
     </span>
   );
 }
@@ -487,7 +494,7 @@ function DetailItem({ label, value }) {
   return (
     <div style={styles.detailItem}>
       <span style={styles.detailLabel}>{label}</span>
-      <strong style={{ color: "#334155" }}>{value}</strong>
+      <strong style={{ color: "#334155" }}>{value || "-"}</strong>
     </div>
   );
 }
@@ -499,32 +506,47 @@ const styles = {
     minHeight: "100vh",
     fontFamily: "Arial, sans-serif",
   },
-
   header: {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: "16px",
     marginBottom: "28px",
+    flexWrap: "wrap",
   },
-
-  title: {
-    margin: 0,
-    fontSize: "28px",
-    color: "#0f172a",
+  title: { margin: 0, fontSize: "28px", color: "#0f172a" },
+  subtitle: { color: "#64748b", marginTop: "8px" },
+  refreshButton: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    padding: "10px 14px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "8px",
+    background: "white",
+    color: "#334155",
+    cursor: "pointer",
   },
-
-  subtitle: {
-    color: "#64748b",
-    marginTop: "8px",
+  errorBox: {
+    padding: "12px 16px",
+    marginBottom: "16px",
+    borderRadius: "8px",
+    color: "#b91c1c",
+    background: "#fee2e2",
   },
-
+  noticeBox: {
+    padding: "12px 16px",
+    marginBottom: "16px",
+    borderRadius: "8px",
+    color: "#166534",
+    background: "#dcfce7",
+  },
   stats: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
     gap: "18px",
     marginBottom: "25px",
   },
-
   statCard: {
     backgroundColor: "white",
     padding: "22px",
@@ -534,32 +556,19 @@ const styles = {
     alignItems: "center",
     boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
   },
-
-  statTitle: {
-    color: "#64748b",
-    fontSize: "13px",
-    margin: 0,
-  },
-
-  statValue: {
-    color: "#0f172a",
-    fontSize: "22px",
-    marginBottom: 0,
-  },
-
+  statTitle: { color: "#64748b", fontSize: "13px", margin: 0 },
+  statValue: { color: "#0f172a", fontSize: "22px", marginBottom: 0 },
   statIcon: {
     backgroundColor: "#f1f5f9",
     padding: "12px",
     borderRadius: "10px",
   },
-
   panel: {
     backgroundColor: "white",
     padding: "22px",
     borderRadius: "12px",
     boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
   },
-
   toolbar: {
     display: "flex",
     justifyContent: "space-between",
@@ -567,7 +576,6 @@ const styles = {
     marginBottom: "20px",
     flexWrap: "wrap",
   },
-
   searchBox: {
     display: "flex",
     alignItems: "center",
@@ -578,31 +586,20 @@ const styles = {
     flex: 1,
     minWidth: "220px",
   },
-
   searchInput: {
     border: "none",
     outline: "none",
     padding: "12px 0",
     width: "100%",
   },
-
   select: {
     padding: "10px 12px",
     border: "1px solid #cbd5e1",
     borderRadius: "8px",
     backgroundColor: "white",
   },
-
-  tableWrapper: {
-    overflowX: "auto",
-  },
-
-  table: {
-    width: "100%",
-    borderCollapse: "collapse",
-    minWidth: "1050px",
-  },
-
+  tableWrapper: { overflowX: "auto" },
+  table: { width: "100%", borderCollapse: "collapse", minWidth: "1100px" },
   th: {
     textAlign: "left",
     padding: "14px",
@@ -610,14 +607,12 @@ const styles = {
     color: "#475569",
     fontSize: "13px",
   },
-
   td: {
     padding: "15px 14px",
     borderBottom: "1px solid #e2e8f0",
     color: "#334155",
     fontSize: "13px",
   },
-
   status: {
     display: "inline-block",
     padding: "6px 10px",
@@ -625,20 +620,13 @@ const styles = {
     fontSize: "12px",
     fontWeight: "bold",
   },
-
-  actionGroup: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-  },
-
+  actionGroup: { display: "flex", alignItems: "center", gap: "8px" },
   actionSelect: {
     padding: "7px",
     border: "1px solid #cbd5e1",
     borderRadius: "6px",
     backgroundColor: "white",
   },
-
   detailButton: {
     display: "flex",
     alignItems: "center",
@@ -650,13 +638,11 @@ const styles = {
     color: "#475569",
     cursor: "pointer",
   },
-
   empty: {
     padding: "30px",
     textAlign: "center",
     color: "#64748b",
   },
-
   overlay: {
     position: "fixed",
     inset: 0,
@@ -667,7 +653,6 @@ const styles = {
     padding: "20px",
     zIndex: 1000,
   },
-
   modal: {
     width: "100%",
     maxWidth: "480px",
@@ -678,7 +663,6 @@ const styles = {
     padding: "24px",
     boxShadow: "0 10px 35px rgba(0,0,0,0.2)",
   },
-
   modalHeader: {
     display: "flex",
     justifyContent: "space-between",
@@ -687,17 +671,8 @@ const styles = {
     paddingBottom: "18px",
     borderBottom: "1px solid #e2e8f0",
   },
-
-  modalTitle: {
-    margin: 0,
-    color: "#0f172a",
-  },
-
-  modalSubtitle: {
-    color: "#64748b",
-    marginBottom: 0,
-  },
-
+  modalTitle: { margin: 0, color: "#0f172a" },
+  modalSubtitle: { color: "#64748b", marginBottom: 0 },
   closeButton: {
     border: "none",
     background: "transparent",
@@ -705,32 +680,20 @@ const styles = {
     color: "#64748b",
     padding: "4px",
   },
-
   detailList: {
     display: "flex",
     flexDirection: "column",
     gap: "18px",
     padding: "22px 0",
   },
-
-  detailItem: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "7px",
-  },
-
-  detailLabel: {
-    color: "#64748b",
-    fontSize: "13px",
-  },
-
+  detailItem: { display: "flex", flexDirection: "column", gap: "7px" },
+  detailLabel: { color: "#64748b", fontSize: "13px" },
   modalFooter: {
     display: "flex",
     justifyContent: "flex-end",
     borderTop: "1px solid #e2e8f0",
     paddingTop: "18px",
   },
-
   closeModalButton: {
     padding: "10px 20px",
     border: "none",
@@ -739,7 +702,6 @@ const styles = {
     color: "white",
     cursor: "pointer",
   },
-
   confirmModal: {
     width: "100%",
     maxWidth: "420px",
@@ -749,7 +711,6 @@ const styles = {
     boxShadow: "0 10px 35px rgba(0,0,0,0.2)",
     textAlign: "center",
   },
-
   confirmIcon: {
     width: "55px",
     height: "55px",
@@ -760,31 +721,19 @@ const styles = {
     justifyContent: "center",
     margin: "0 auto 16px",
   },
-
-  confirmTitle: {
-    color: "#0f172a",
-    fontSize: "20px",
-  },
-
-  confirmText: {
-    color: "#64748b",
-    lineHeight: 1.6,
-    fontSize: "14px",
-  },
-
+  confirmTitle: { color: "#0f172a", fontSize: "20px" },
+  confirmText: { color: "#64748b", lineHeight: 1.6, fontSize: "14px" },
   confirmAmount: {
     color: "#334155",
     fontWeight: 600,
     marginBottom: "22px",
   },
-
   confirmActions: {
     display: "flex",
     justifyContent: "center",
     gap: "10px",
     flexWrap: "wrap",
   },
-
   cancelButton: {
     padding: "10px 18px",
     border: "1px solid #cbd5e1",
@@ -793,7 +742,6 @@ const styles = {
     color: "#475569",
     cursor: "pointer",
   },
-
   confirmButton: {
     padding: "10px 18px",
     border: "none",
