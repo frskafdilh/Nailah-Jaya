@@ -38,7 +38,7 @@ export async function registerUser({ name, email, password, phone }) {
 
 export async function loginUser({ email, password }) {
   const result = await pool.query(
-    "SELECT id, name, email, phone, role, password_hash FROM users WHERE email = $1",
+        "SELECT id, name, email, phone, role, is_active, password_hash FROM users WHERE email = $1",
     [email.trim().toLowerCase()]
   );
 
@@ -52,8 +52,16 @@ export async function loginUser({ email, password }) {
     throw err;
   }
 
+    // Dicek setelah password benar, supaya orang yang menebak tidak tahu status akun
+  if (!user.is_active) {
+    const err = new Error("Akun dinonaktifkan. Hubungi admin");
+    err.status = 403;
+    throw err;
+  }
+
   const token = createToken(user);
   delete user.password_hash; // jangan kirim hash ke klien
+  delete user.is_active;
 
   return { token, user };
 }

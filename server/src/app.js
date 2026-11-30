@@ -5,6 +5,7 @@ import pool from "./config/database.js";
 import packageRoutes from "./routes/packageRoutes.js";
 import branchRoutes from "./routes/branchRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
 import registrationRoutes from "./routes/registrationRoutes.js";
 import scheduleRoutes from "./routes/scheduleRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
@@ -40,6 +41,8 @@ app.use("/api/packages", packageRoutes);
 app.use("/api/branches", branchRoutes);
 
 app.use("/api/profile", profileRoutes);
+
+app.use("/api/users", userRoutes);
 
 app.use("/api/registrations", registrationRoutes);
 
