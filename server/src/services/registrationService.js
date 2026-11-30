@@ -19,7 +19,7 @@ const SELECT_BASE = `
             r.package_id, p.code AS package_code, p.name AS package_name,
             p.price::float AS package_price, p.duration_days,
             r.branch_id, b.name AS branch_name,
-            r.status, r.notes, r.registered_at, r.updated_at
+            r.status, r.is_access_blocked, r.notes, r.registered_at, r.updated_at
     FROM registrations r
     JOIN users u    ON u.id = r.student_id
     JOIN packages p ON p.id = r.package_id
@@ -40,27 +40,35 @@ export async function createRegistration({ studentId, package_id, branch_id, not
     if (!branch.rows[0].is_active) throw httpError(400, "Cabang sedang tidak tersedia");
 
     const dup = await pool.query(
-    `SELECT id FROM registrations
-        WHERE student_id = $1 AND package_id = $2 AND status IN ('menunggu', 'diterima')`,
-    [studentId, package_id]
+        `SELECT id FROM registrations
+         WHERE student_id = $1 AND package_id = $2 AND status IN ('menunggu', 'diterima')`,
+        [studentId, package_id]
     );
     if (dup.rows[0]) {
-    throw httpError(409, "Anda sudah memiliki pendaftaran aktif untuk paket ini");
+        throw httpError(409, "Anda sudah memiliki pendaftaran aktif untuk paket ini");
     }
 
     const inserted = await pool.query(
-    `INSERT INTO registrations (student_id, package_id, branch_id, notes)
-        VALUES ($1, $2, $3, $4) RETURNING id`,
-    [studentId, package_id, branch_id, notes || null]
+        `INSERT INTO registrations (student_id, package_id, branch_id, status, is_access_blocked, notes)
+         VALUES ($1, $2, $3, 'diterima', false, $4) RETURNING id`,
+        [studentId, package_id, branch_id, notes || null]
     );
     return getRegistrationById(inserted.rows[0].id);
 }
 
 export async function getRegistrationsByStudent(studentId) {
     const result = await pool.query(
-    `${SELECT_BASE} WHERE r.student_id = $1 ORDER BY r.registered_at DESC`,
-    [studentId]
+        `${SELECT_BASE} WHERE r.student_id = $1 ORDER BY r.registered_at DESC`,
+        [studentId]
     );
+
+    const hasBlocked = result.rows.some(r => r.is_access_blocked === true);
+    if (hasBlocked) {
+        const e = new Error("Akses dashboard Anda diblokir oleh admin. Silakan hubungi admin untuk pelunasan.");
+        e.status = 403;
+        throw e;
+    }
+
     return result.rows;
 }
 
@@ -69,31 +77,31 @@ export async function listRegistrations({ status, branch_id, search, page, limit
     const params = [];
 
     if (status) {
-    params.push(status);
-    where.push(`r.status = $${params.length}`);
+        params.push(status);
+        where.push(`r.status = $${params.length}`);
     }
     if (branch_id) {
-    params.push(branch_id);
-    where.push(`r.branch_id = $${params.length}`);
+        params.push(branch_id);
+        where.push(`r.branch_id = $${params.length}`);
     }
     if (search) {
-    params.push(`%${search}%`);
-    where.push(`(u.name ILIKE $${params.length} OR u.email ILIKE $${params.length})`);
+        params.push(`%${search}%`);
+        where.push(`(u.name ILIKE $${params.length} OR u.email ILIKE $${params.length})`);
     }
     const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
     const count = await pool.query(
-    `SELECT COUNT(*)::int AS total
-        FROM registrations r JOIN users u ON u.id = r.student_id ${whereSql}`,
-    params
+        `SELECT COUNT(*)::int AS total
+         FROM registrations r JOIN users u ON u.id = r.student_id ${whereSql}`,
+        params
     );
 
-  const offset = (page - 1) * limit;
+    const offset = (page - 1) * limit;
     const rows = await pool.query(
-    `${SELECT_BASE} ${whereSql}
-        ORDER BY r.registered_at DESC
-        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-    [...params, limit, offset]
+        `${SELECT_BASE} ${whereSql}
+         ORDER BY r.registered_at DESC
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset]
     );
 
     return { rows: rows.rows, meta: { page, limit, total: count.rows[0].total } };
@@ -104,17 +112,17 @@ export async function updateRegistrationStatus(id, status, notes) {
     if (!current) return null;
 
     if (!TRANSITIONS[current.status].includes(status)) {
-    throw httpError(
-        409,
-        `Status "${current.status}" tidak bisa diubah menjadi "${status}"`
-    );
+        throw httpError(
+            409,
+            `Status "${current.status}" tidak bisa diubah menjadi "${status}"`
+        );
     }
 
     await pool.query(
-    `UPDATE registrations
-        SET status = $1, notes = COALESCE($2, notes), updated_at = NOW()
-        WHERE id = $3`,
-    [status, notes ?? null, id]
+        `UPDATE registrations
+         SET status = $1, notes = COALESCE($2, notes), updated_at = NOW()
+         WHERE id = $3`,
+        [status, notes ?? null, id]
     );
     return getRegistrationById(id);
 }
@@ -123,13 +131,13 @@ export async function cancelOwnRegistration(id, studentId) {
     const current = await getRegistrationById(id);
     if (!current || current.student_id !== studentId) return null;
 
-    if (current.status !== "menunggu") {
-    throw httpError(409, "Hanya pendaftaran berstatus menunggu yang bisa dibatalkan");
+    if (!["menunggu", "diterima"].includes(current.status)) {
+        throw httpError(409, "Pendaftaran ini tidak bisa dibatalkan");
     }
 
     await pool.query(
-    "UPDATE registrations SET status = 'batal', updated_at = NOW() WHERE id = $1",
-    [id]
+        "UPDATE registrations SET status = 'batal', updated_at = NOW() WHERE id = $1",
+        [id]
     );
     return getRegistrationById(id);
 }
