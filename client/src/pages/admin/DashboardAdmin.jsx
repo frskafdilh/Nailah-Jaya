@@ -45,11 +45,11 @@ const admin = {
   activeStudents: 95,
 };
 
-const branchMapping = {
-  "Cabang Pusat": 1,
-  "Cabang Utara": 2,
-  "Cabang Selatan": 3,
-};
+// const branchMapping = {
+//   "Cabang Pusat": 1,
+//   "Cabang Utara": 2,
+//   "Cabang Selatan": 3,
+// };
 
 const recentRegistrations = [
   { name: "Budi Santoso", package: "Paket C", branch: "Cabang Pusat", status: "Melengkapi" },
