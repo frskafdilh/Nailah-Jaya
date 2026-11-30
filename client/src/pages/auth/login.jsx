@@ -34,6 +34,7 @@ function Login() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
         },
         body: JSON.stringify({
           email: email.trim(),
@@ -41,13 +42,27 @@ function Login() {
         }),
       });
 
-      const result = await response.json();
+      const responseText = await response.text();
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Login gagal. Periksa kembali akun Anda.");
+      let result;
+
+      try {
+        result = responseText ? JSON.parse(responseText) : null;
+      } catch {
+        throw new Error("Respons server tidak valid. Silakan coba lagi.");
       }
 
-      const { token, user } = result.data;
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message || `Login gagal. Status server: ${response.status}`
+        );
+      }
+
+      const { token, user } = result.data || {};
+
+      if (!token || !user) {
+        throw new Error("Data login dari server tidak lengkap.");
+      }
 
       if (user.role !== role) {
         setError(

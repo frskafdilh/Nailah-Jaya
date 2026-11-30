@@ -3,8 +3,9 @@ CREATE TABLE IF NOT EXISTS registrations (
     student_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     package_id INT NOT NULL REFERENCES packages(id) ON DELETE RESTRICT,
     branch_id INT NOT NULL REFERENCES branches(id) ON DELETE RESTRICT,
-    status VARCHAR(20) DEFAULT 'menunggu'
+    status VARCHAR(20) DEFAULT 'diterima'
         CHECK (status IN ('menunggu', 'diterima', 'ditolak', 'batal')),
+    is_access_blocked BOOLEAN DEFAULT FALSE,
     notes TEXT,
     registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

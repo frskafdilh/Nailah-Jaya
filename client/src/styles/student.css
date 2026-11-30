@@ -104,8 +104,30 @@
   font-weight: 600;
 }
 
+/* PERBAIKAN TOMBOL LOGOUT */
+
 .sd-sidebar__logout {
+  width: 100%;
   margin-top: auto;
+  border: none;
+  outline: none;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: #dce2ed;
+}
+
+.sd-sidebar__logout:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.sd-sidebar__logout:focus-visible {
+  outline: 2px solid var(--sd-orange);
+  outline-offset: 2px;
 }
 
 .sd-sidebar a:focus-visible,
@@ -740,6 +762,7 @@
   }
 
   .sd-sidebar__logout {
+    width: 100%;
     margin-top: 10px;
     padding: 10px 14px;
   }
@@ -822,8 +845,8 @@
   }
 }
 
+/* WARNA TEKS */
 
-/* Mengubah teks abu-abu menjadi hitam */
 .sd-topbar__user p,
 .sd-panel__heading p,
 .sd-info p,

@@ -1,11 +1,7 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   Users,
-  Clock,
-  CheckCircle,
-  XCircle,
   X,
   Eye,
   RefreshCw,
@@ -117,17 +113,6 @@ function AdminRegistrations() {
     });
   }, [registrations, search, filter]);
 
-  const total = registrations.length;
-  const waiting = registrations.filter(
-    (item) => item.status === "menunggu"
-  ).length;
-  const accepted = registrations.filter(
-    (item) => item.status === "diterima"
-  ).length;
-  const rejected = registrations.filter(
-    (item) => item.status === "ditolak"
-  ).length;
-
   return (
     <div style={{ padding: "30px", fontFamily: "Arial, sans-serif" }}>
       <div style={pageHeaderStyle}>
@@ -151,10 +136,11 @@ function AdminRegistrations() {
       {notice && <div style={successStyle}>{notice}</div>}
 
       <div style={statsGridStyle}>
-        <StatCard title="Total Pendaftar" value={total} icon={<Users />} />
-        <StatCard title="Menunggu" value={waiting} icon={<Clock />} />
-        <StatCard title="Diterima" value={accepted} icon={<CheckCircle />} />
-        <StatCard title="Ditolak" value={rejected} icon={<XCircle />} />
+        <StatCard
+          title="Total Pendaftar"
+          value={registrations.length}
+          icon={<Users size={24} />}
+        />
       </div>
 
       <div style={containerStyle}>
@@ -296,7 +282,10 @@ function AdminRegistrations() {
             </div>
 
             <div style={detailListStyle}>
-              <DetailItem label="ID Pendaftaran" value={selectedRegistration.id} />
+              <DetailItem
+                label="ID Pendaftaran"
+                value={selectedRegistration.id}
+              />
               <DetailItem
                 label="Nama Pendaftar"
                 value={selectedRegistration.student_name}
@@ -351,7 +340,9 @@ function AdminRegistrations() {
 function StatCard({ title, value, icon }) {
   return (
     <div style={statCardStyle}>
-      <div style={{ color: "#d88c54", marginBottom: "10px" }}>{icon}</div>
+      <div style={{ color: "#d88c54", marginBottom: "10px" }}>
+        {icon}
+      </div>
       <p style={{ margin: "0 0 8px", color: "#666" }}>{title}</p>
       <h2 style={{ margin: 0 }}>{value}</h2>
     </div>
@@ -420,7 +411,7 @@ const successStyle = {
 
 const statsGridStyle = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 240px))",
   gap: "15px",
   marginBottom: "25px",
 };
