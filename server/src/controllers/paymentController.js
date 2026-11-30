@@ -2,6 +2,8 @@ import {
     getPayments, getPaymentsForStudent, getPaymentSummaryForRegistration,
     createPayment, verifyPayment,
 } from "../services/paymentService.js";
+import { getRegistrationById } from "../services/registrationService.js";
+import { validateFilters } from "../utils/operationalValidators.js";
 
 function isValidId(id) {
     return /^\d+$/.test(id);
@@ -9,6 +11,12 @@ function isValidId(id) {
 
 export async function list(req, res, next) {
     try {
+    const errors = validateFilters(req.query, ["registration_id", "student_id"]);
+    if (req.query.verification_status && !["pending", "terverifikasi", "ditolak"].includes(req.query.verification_status)) {
+        errors.push("verification_status harus pending, terverifikasi, atau ditolak");
+    }
+    if (errors.length) return res.status(400).json({ success: false, message: errors.join(", ") });
+
     const data = await getPayments(req.query);
     res.json({ success: true, message: "Daftar pembayaran", data });
     } catch (err) { next(err); }
@@ -26,15 +34,13 @@ export async function summaryByRegistration(req, res, next) {
     if (!isValidId(req.params.id))
         return res.status(400).json({ success: false, message: "ID pendaftaran tidak valid" });
 
-    const data = await getPaymentSummaryForRegistration(req.params.id);
-
     if (req.user.role === "siswa") {
-        const myPayments = await getPaymentsForStudent(req.user.id);
-        const allowed = myPayments.some(p => p.registration_id === Number(req.params.id));
-        if (!allowed)
+        const reg = await getRegistrationById(req.params.id);
+        if (!reg || reg.student_id !== req.user.id)
         return res.status(403).json({ success: false, message: "Anda tidak memiliki akses" });
     }
 
+    const data = await getPaymentSummaryForRegistration(req.params.id);
     res.json({ success: true, message: "Ringkasan pembayaran", data });
     } catch (err) { next(err); }
 }
@@ -45,12 +51,15 @@ export async function create(req, res, next) {
 
     if (!isValidId(registration_id))
         return res.status(400).json({ success: false, message: "registration_id tidak valid" });
-    if (!amount || Number(amount) <= 0)
-        return res.status(400).json({ success: false, message: "Jumlah pembayaran harus lebih dari 0" });
+
+    const amt = Number(amount);
+    if (!Number.isFinite(amt) || amt <= 0)
+        return res.status(400).json({ success: false, message: "Jumlah pembayaran harus angka lebih dari 0" });
+
     if (payment_type && !["tunai", "transfer"].includes(payment_type))
         return res.status(400).json({ success: false, message: "payment_type harus 'tunai' atau 'transfer'" });
 
-    const data = await createPayment(registration_id, { amount, payment_type, notes }, req.user.id);
+    const data = await createPayment(registration_id, { amount: amt, payment_type, notes }, req.user.id);
     res.status(201).json({
         success: true,
         message: "Pembayaran berhasil dicatat. Menunggu verifikasi admin.",

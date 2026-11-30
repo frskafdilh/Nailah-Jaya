@@ -64,3 +64,18 @@ export function validateStatusUpdate({ status, notes } = {}) {
     }
     return errors;
 }
+
+export function validateFilters(query, idFields = [], dateFields = []) {
+  const errors = [];
+  for (const f of idFields) {
+    if (query[f] !== undefined && !isPositiveInt(query[f])) {
+      errors.push(`${f} harus angka positif`);
+    }
+  }
+  for (const f of dateFields) {
+    if (query[f] !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(query[f])) {
+      errors.push(`${f} harus format YYYY-MM-DD`);
+    }
+  }
+  return errors;
+}

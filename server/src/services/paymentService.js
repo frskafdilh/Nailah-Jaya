@@ -109,6 +109,7 @@ export async function getPaymentSummaryForRegistration(registrationId) {
 export async function createPayment(registrationId, data, studentId) {
     const { amount, payment_type, notes } = data;
 
+  // 1. Cek pendaftaran ada dan milik siswa ini
     const regResult = await pool.query(
     `SELECT r.id, r.status, r.student_id, p.price AS package_price
         FROM registrations r
@@ -137,18 +138,7 @@ export async function createPayment(registrationId, data, studentId) {
     throw e;
     }
 
-    const packagePrice = Number(reg.package_price);
-    if (Number(amount) <= 0) {
-    const e = new Error("Jumlah pembayaran harus lebih dari 0");
-    e.status = 400;
-    throw e;
-    }
-    if (Number(amount) > packagePrice) {
-    const e = new Error(`Jumlah pembayaran tidak boleh melebihi harga paket (Rp ${packagePrice})`);
-    e.status = 400;
-    throw e;
-    }
-
+  // 2. Hitung total terverifikasi SEBELUMNYA
     const existingPayments = await pool.query(
     `SELECT COALESCE(SUM(amount), 0) AS total
         FROM payments
@@ -156,7 +146,22 @@ export async function createPayment(registrationId, data, studentId) {
     [registrationId]
     );
     const totalVerified = Number(existingPayments.rows[0].total);
+    const packagePrice = Number(reg.package_price);
 
+  // Poin 4: Cek SISA TAGIHAN (bukan harga paket penuh)
+    const remaining = packagePrice - totalVerified;
+    if (remaining <= 0) {
+    const e = new Error("Pendaftaran ini sudah lunas");
+    e.status = 400;
+    throw e;
+    }
+    if (Number(amount) > remaining) {
+    const e = new Error(`Jumlah pembayaran melebihi sisa tagihan (Rp ${remaining})`);
+    e.status = 400;
+    throw e;
+    }
+
+  // 3. Tentukan payment_status
     let payment_status;
     if (totalVerified + Number(amount) >= packagePrice) {
     payment_status = "lunas";
@@ -166,6 +171,7 @@ export async function createPayment(registrationId, data, studentId) {
     payment_status = "dp";
     }
 
+  // 4. Insert pembayaran baru
     const result = await pool.query(
     `INSERT INTO payments (registration_id, amount, payment_type, payment_status, notes, verification_status)
         VALUES ($1, $2, $3, $4, $5, 'pending')
@@ -177,7 +183,6 @@ export async function createPayment(registrationId, data, studentId) {
 }
 
 export async function verifyPayment(paymentId, action, adminId, notes) {
-  // action = "terverifikasi" atau "ditolak"
     if (!["terverifikasi", "ditolak"].includes(action)) {
     const e = new Error("Action harus 'terverifikasi' atau 'ditolak'");
     e.status = 400;
