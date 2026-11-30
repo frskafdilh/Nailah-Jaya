@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
   role          VARCHAR(10)  NOT NULL DEFAULT 'siswa'
                 CHECK (role IN ('siswa', 'admin')),
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  is_active     BOOLEAN      NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE IF NOT EXISTS packages (
