@@ -13,6 +13,8 @@ import StudentSchedule from "./pages/student/StudentSchedule";
 import DashboardAdmin from "./pages/admin/DashboardAdmin";
 import AdminDetail from "./pages/admin/AdminDetail";
 
+import ChatWidget from "./components/chatbot/ChatWidget";
+
 import "./styles/global.css";
 import "./styles/public.css";
 import "./styles/student.css";
@@ -38,6 +40,8 @@ function App() {
         <Route path="/student/detail" element={<StudentDetail />} />
         <Route path="/student/schedule" element={<StudentSchedule />} />
       </Routes>
+
+      <ChatWidget />
     </BrowserRouter>
   );
 }
