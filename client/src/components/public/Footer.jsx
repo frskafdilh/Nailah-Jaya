@@ -1,6 +1,6 @@
-
 import { MapPin, Phone, Clock3, ArrowUp, MessageCircle } from "lucide-react";
-import logo from "../assets/logo.png";
+import { FaInstagram, FaFacebookF, FaTiktok } from "react-icons/fa";
+import logo from "../../assets/logo.png";
 
 function Footer() {
   return (
@@ -40,21 +40,7 @@ function Footer() {
                   rel="noopener noreferrer"
                   aria-label="Instagram NAILAH JAYA"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="5" />
-                    <circle cx="12" cy="12" r="4" />
-                    <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
-                  </svg>
+                  <FaInstagram size={20} />
                 </a>
 
                 <a
@@ -63,7 +49,16 @@ function Footer() {
                   rel="noopener noreferrer"
                   aria-label="Facebook NAILAH JAYA"
                 >
-                  <span className="facebook-icon">f</span>
+                  <FaFacebookF size={18} />
+                </a>
+
+                <a
+                  href="https://www.tiktok.com/@belajarmobilnailahjaya"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="TikTok NAILAH JAYA"
+                >
+                  <FaTiktok size={20} />
                 </a>
               </div>
             </div>
