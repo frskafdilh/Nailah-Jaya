@@ -2,7 +2,7 @@ import {
     getSchedules, getSchedulesForStudent, getScheduleById,
     createSchedule, updateSchedule, deleteSchedule,
 } from "../services/scheduleService.js";
-import { validateSchedule } from "../utils/operationalValidators.js";
+import { validateSchedule, validateFilters } from "../utils/operationalValidators.js";
 
 function isValidId(id) {
     return /^\d+$/.test(id);
@@ -10,6 +10,9 @@ function isValidId(id) {
 
 export async function list(req, res, next) {
     try {
+    const errors = validateFilters(req.query, ["instructor_id", "branch_id"], ["schedule_date"]);
+    if (errors.length) return res.status(400).json({ success: false, message: errors.join(", ") });
+
     const data = await getSchedules(req.query);
     res.json({ success: true, message: "Daftar jadwal", data });
     } catch (err) { next(err); }

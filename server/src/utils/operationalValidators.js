@@ -4,7 +4,7 @@ function isPositiveInt(value) {
     return /^\d+$/.test(String(value)) && Number(value) > 0;
 }
 
-export function validateSchedule({ title, registration_id, instructor_id, branch_id, schedule_date, start_time, end_time } = {}, isUpdate = false) {
+export function validateSchedule({ title, registration_id, instructor_id, branch_id, schedule_date, start_time, end_time, status } = {}, isUpdate = false) {
   const errors = [];
 
   if (!isUpdate || registration_id !== undefined) {
@@ -31,6 +31,15 @@ export function validateSchedule({ title, registration_id, instructor_id, branch
     if (!end_time || !/^\d{2}:\d{2}(:\d{2})?$/.test(end_time))
       errors.push("end_time harus format HH:MM atau HH:MM:SS");
   }
+
+  if (start_time && end_time && start_time >= end_time) {
+    errors.push("end_time harus lebih besar dari start_time");
+  }
+
+  if (status !== undefined && !["terjadwal", "selesai", "dibatalkan"].includes(status)) {
+    errors.push("status jadwal tidak valid");
+  }
+
   if (title !== undefined && title !== null) {
     if (String(title).trim().length < 3)
       errors.push("title minimal 3 karakter");

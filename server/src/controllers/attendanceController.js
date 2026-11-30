@@ -1,6 +1,8 @@
 import {
     recordAttendance, getAttendanceHistoryForStudent, getAllAttendance,
 } from "../services/attendanceService.js";
+import { validateFilters } from "../utils/operationalValidators.js";
+
 
 function isValidId(id) {
     return /^\d+$/.test(id);
@@ -33,6 +35,9 @@ export async function historyMy(req, res, next) {
 
 export async function list(req, res, next) {
     try {
+    const errors = validateFilters(req.query, ["schedule_id", "student_id"]);
+    if (errors.length) return res.status(400).json({ success: false, message: errors.join(", ") });
+
     const data = await getAllAttendance(req.query);
     res.json({ success: true, message: "Daftar absensi", data });
     } catch (err) { next(err); }

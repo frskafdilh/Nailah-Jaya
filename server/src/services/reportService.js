@@ -35,7 +35,7 @@ export async function getDashboardSummary() {
         LEFT JOIN users i ON s.instructor_id = i.id
         LEFT JOIN branches b ON s.branch_id = b.id
         LEFT JOIN users u ON r.student_id = u.id
-        WHERE s.schedule_date = CURRENT_DATE
+        WHERE s.schedule_date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
         ORDER BY s.start_time ASC`
     );
 
