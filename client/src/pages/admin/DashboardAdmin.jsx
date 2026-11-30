@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
@@ -25,7 +25,6 @@ import logo from "../../assets/logo.png";
 import "../../styles/student.css";
 import "../../styles/mitra.css";
 
-// ===== MENU SIDEBAR =====
 const menu = [
   { label: "Dashboard", page: "dashboard", icon: LayoutDashboard },
   { label: "Data Siswa", page: "siswa", icon: Users },
@@ -35,17 +34,22 @@ const menu = [
   { label: "Profil", page: "profil", icon: UserRound },
 ];
 
-// ===== DATA DUMMY =====
-const mitra = {
-  name: "Mitra Nailah Jaya",
-  email: "mitra@nailahjaya.com",
+const admin = {
+  name: "Admin Nailah Jaya",
+  email: "admin@nailahjaya.com",
   phone: "081234567890",
   branch: "Cabang Pusat",
-  role: "Mitra / Instruktur",
+  role: "Admin / Instruktur",
   totalRegistrations: 120,
   newRegistrations: 15,
   activeStudents: 95,
 };
+
+// const branchMapping = {
+//   "Cabang Pusat": 1,
+//   "Cabang Utara": 2,
+//   "Cabang Selatan": 3,
+// };
 
 const recentRegistrations = [
   { name: "Budi Santoso", package: "Paket C", branch: "Cabang Pusat", status: "Melengkapi" },
@@ -76,45 +80,33 @@ const students = [
   { id: 4, name: "Dewi Lestari", package: "Paket A", branch: "Cabang Selatan", status: "Aktif", progress: 15 },
 ];
 
-const schedules = [
-  { date: "30 November 2026", day: "Senin", time: "09.00 - 10.00", instructor: "Pak Joko", student: "Budi Santoso", location: "Lapangan Pusat" },
-  { date: "30 November 2026", day: "Senin", time: "13.00 - 14.00", instructor: "Bu Rina", student: "Siti Aminah", location: "Lapangan Utara" },
-  { date: "1 Desember 2026", day: "Selasa", time: "10.00 - 11.00", instructor: "Pak Joko", student: "Dewi Lestari", location: "Lapangan Pusat" },
-];
-
 const payments = [
   { date: "28 Nov 2026", student: "Budi Santoso", desc: "Cicilan 2 Paket C", amount: "Rp750.000", status: "Lunas" },
   { date: "27 Nov 2026", student: "Siti Aminah", desc: "DP Paket B", amount: "Rp500.000", status: "Lunas" },
   { date: "25 Nov 2026", student: "Dewi Lestari", desc: "Pembayaran Paket A", amount: "Rp1.200.000", status: "Pending" },
 ];
 
-const attendance = [
-  { date: "28 Nov 2026", student: "Budi Santoso", time: "09.00 - 10.00", status: "Hadir" },
-  { date: "28 Nov 2026", student: "Siti Aminah", time: "13.00 - 14.00", status: "Hadir" },
-  { date: "27 Nov 2026", student: "Andi Pratama", time: "10.00 - 11.00", status: "Izin" },
-];
-
 const pageTitles = {
-  dashboard: "Dashboard Mitra",
+  dashboard: "Dashboard Admin",
   siswa: "Data Siswa",
   jadwal: "Jadwal Mengajar",
   pembayaran: "Riwayat Pembayaran",
   absensi: "Rekap Absensi",
-  profil: "Profil Mitra",
+  profil: "Profil Admin",
 };
 
 const pageDescriptions = {
-  dashboard: "Selamat datang di dashboard Anda",
+  dashboard: "Selamat datang di dashboard Admin",
   siswa: "Kelola data siswa yang terdaftar di cabang Anda",
   jadwal: "Jadwal mengajar Anda minggu ini",
   pembayaran: "Transaksi pembayaran siswa di cabang Anda",
   absensi: "Rekap kehadiran siswa pada jadwal Anda",
-  profil: "Informasi akun mitra Anda",
+  profil: "Informasi akun Admin Anda",
 };
 
-// ===== KOMPONEN STAT CARD =====
 function StatCard({ icon, label, value, tone = "default" }) {
   const Icon = icon;
+
   return (
     <div className={`sd-stat sd-stat--${tone}`}>
       <div className="sd-stat__icon">
@@ -128,7 +120,6 @@ function StatCard({ icon, label, value, tone = "default" }) {
   );
 }
 
-// ===== KOMPONEN GRAFIK =====
 function RegistrationChart({ data }) {
   const [hovered, setHovered] = useState(null);
   const width = 600;
@@ -146,26 +137,86 @@ function RegistrationChart({ data }) {
   const area = `M ${points[0].x},${height - pad} L ${line.replace(/ /g, " L ")} L ${points[points.length - 1].x},${height - pad} Z`;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="sd-chart" role="img" aria-label="Grafik pendaftaran">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="sd-chart"
+      role="img"
+      aria-label="Grafik pendaftaran"
+    >
       <defs>
         <linearGradient id="sdChartFill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#e99560" stopOpacity="0.3" />
           <stop offset="100%" stopColor="#e99560" stopOpacity="0.02" />
         </linearGradient>
       </defs>
+
       {[0, 0.25, 0.5, 0.75, 1].map((tick, i) => (
-        <line key={i} x1={pad} y1={height - pad - tick * (height - 2 * pad)} x2={width - pad} y2={height - pad - tick * (height - 2 * pad)} stroke="#e6eaf2" />
+        <line
+          key={i}
+          x1={pad}
+          y1={height - pad - tick * (height - 2 * pad)}
+          x2={width - pad}
+          y2={height - pad - tick * (height - 2 * pad)}
+          stroke="#e6eaf2"
+        />
       ))}
+
       <path d={area} fill="url(#sdChartFill)" />
-      <polyline points={line} fill="none" stroke="#e99560" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+
+      <polyline
+        points={line}
+        fill="none"
+        stroke="#e99560"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
       {points.map((p, i) => (
-        <g key={i} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}>
-          <circle cx={p.x} cy={p.y} r={hovered === i ? 7 : 5} fill="#ffffff" stroke="#e99560" strokeWidth="2.5" />
-          <text x={p.x} y={height - 8} textAnchor="middle" fontSize="12" fill="#888888">{p.day}</text>
+        <g
+          key={i}
+          onMouseEnter={() => setHovered(i)}
+          onMouseLeave={() => setHovered(null)}
+        >
+          <circle
+            cx={p.x}
+            cy={p.y}
+            r={hovered === i ? 7 : 5}
+            fill="#ffffff"
+            stroke="#e99560"
+            strokeWidth="2.5"
+          />
+
+          <text
+            x={p.x}
+            y={height - 8}
+            textAnchor="middle"
+            fontSize="12"
+            fill="#888888"
+          >
+            {p.day}
+          </text>
+
           {hovered === i && (
             <g>
-              <rect x={p.x - 16} y={p.y - 32} width="32" height="21" rx="6" fill="#293b63" />
-              <text x={p.x} y={p.y - 17} textAnchor="middle" fontSize="11" fontWeight="700" fill="#ffffff">{p.val}</text>
+              <rect
+                x={p.x - 16}
+                y={p.y - 32}
+                width="32"
+                height="21"
+                rx="6"
+                fill="#293b63"
+              />
+              <text
+                x={p.x}
+                y={p.y - 17}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight="700"
+                fill="#ffffff"
+              >
+                {p.val}
+              </text>
             </g>
           )}
         </g>
@@ -174,12 +225,52 @@ function RegistrationChart({ data }) {
   );
 }
 
-// ===== HALAMAN UTAMA =====
-function DashboardMitra() {
+function DashboardAdmin() {
+  const navigate = useNavigate();
   const [activePage, setActivePage] = useState("dashboard");
-  const firstName = mitra.name.split(" ")[0];
+  const [branches, setBranches] = useState([]);
+  const [branchError, setBranchError] = useState("");
+
+  const firstName = admin.name.split(" ")[0];
+
+  useEffect(() => {
+    const fetchBranches = async () => {
+      try {
+        const response = await fetch("/api/branches");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Gagal mengambil data cabang.");
+        }
+
+        setBranches(result.data || []);
+        setBranchError("");
+      } catch (error) {
+        setBranchError(error.message);
+      }
+    };
+
+    fetchBranches();
+  }, []);
+
+  const getBranchName = (oldName) => {
+    const branchId = branchMapping[oldName];
+    const branch = branches.find((item) => Number(item.id) === branchId);
+
+    return branch?.name || (branchError ? "Gagal memuat cabang" : "Memuat cabang...");
+  };
 
   const handleMenuClick = (page) => {
+    if (page === "jadwal") {
+      navigate("/admin/jadwal");
+      return;
+    }
+
+    if (page === "absensi") {
+      navigate("/admin/absensi");
+      return;
+    }
+
     setActivePage(page);
     window.scrollTo(0, 0);
   };
@@ -190,9 +281,9 @@ function DashboardMitra() {
         return (
           <>
             <section className="sd-stats">
-              <StatCard icon={UsersRound} label="Total Pendaftaran" value={mitra.totalRegistrations} />
-              <StatCard icon={FolderPlus} label="Pendaftaran Baru" value={mitra.newRegistrations} />
-              <StatCard icon={ClipboardCheck} label="Total Siswa Aktif" value={mitra.activeStudents} />
+              <StatCard icon={UsersRound} label="Total Pendaftaran" value={admin.totalRegistrations} />
+              <StatCard icon={FolderPlus} label="Pendaftaran Baru" value={admin.newRegistrations} />
+              <StatCard icon={ClipboardCheck} label="Total Siswa Aktif" value={admin.activeStudents} />
             </section>
 
             <div className="sd-mitra-grid">
@@ -202,6 +293,7 @@ function DashboardMitra() {
                     <h2>Data Pendaftaran Terbaru</h2>
                     <p>Daftar siswa yang baru melakukan pendaftaran.</p>
                   </div>
+
                   {recentRegistrations.length === 0 ? (
                     <p className="sd-empty">Belum ada pendaftaran baru.</p>
                   ) : (
@@ -220,7 +312,7 @@ function DashboardMitra() {
                             <tr key={item.name}>
                               <td>{item.name}</td>
                               <td>{item.package}</td>
-                              <td>{item.branch}</td>
+                              <td>{getBranchName(item.branch)}</td>
                               <td>
                                 <span className={`sd-badge${item.status === "Selesai" ? " sd-badge--success" : " sd-badge--warning"}`}>
                                   {item.status}
@@ -232,7 +324,12 @@ function DashboardMitra() {
                       </table>
                     </div>
                   )}
-                  <button className="sd-inline-link" style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "inherit" }} onClick={() => handleMenuClick("siswa")}>
+
+                  <button
+                    className="sd-inline-link"
+                    style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "inherit" }}
+                    onClick={() => handleMenuClick("siswa")}
+                  >
                     Lihat Semua <ArrowRight size={15} />
                   </button>
                 </section>
@@ -251,6 +348,7 @@ function DashboardMitra() {
                   <h2>Jadwal Hari Ini</h2>
                   <p>Agenda kelas yang terjadwal hari ini.</p>
                 </div>
+
                 <ul className="sd-today-list">
                   {todaySchedule.map((item) => (
                     <li key={item.time}>
@@ -264,7 +362,12 @@ function DashboardMitra() {
                     </li>
                   ))}
                 </ul>
-                <button className="sd-inline-link" style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", marginTop: "18px" }} onClick={() => handleMenuClick("jadwal")}>
+
+                <button
+                  className="sd-inline-link"
+                  style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", marginTop: "18px" }}
+                  onClick={() => handleMenuClick("jadwal")}
+                >
                   Lihat Semua <ArrowRight size={15} />
                 </button>
               </section>
@@ -279,6 +382,7 @@ function DashboardMitra() {
               <h2>Daftar Siswa Aktif</h2>
               <p>Total {students.length} siswa terdaftar di cabang Anda</p>
             </div>
+
             <div className="sd-table-wrap">
               <table className="sd-table">
                 <thead>
@@ -296,7 +400,7 @@ function DashboardMitra() {
                     <tr key={s.id}>
                       <td>{s.name}</td>
                       <td>{s.package}</td>
-                      <td>{s.branch}</td>
+                      <td>{getBranchName(s.branch)}</td>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                           <div className="sd-progress" style={{ margin: 0, width: "80px" }}>
@@ -313,36 +417,15 @@ function DashboardMitra() {
                         </span>
                       </td>
                       <td>
-                        <button className="sd-btn-icon" aria-label="Detail"><Eye size={16} /></button>
+                        <button className="sd-btn-icon" aria-label="Detail">
+                          <Eye size={16} />
+                        </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </section>
-        );
-
-      case "jadwal":
-        return (
-          <section className="sd-panel">
-            <div className="sd-panel__heading">
-              <h2>Jadwal Mengajar Mendatang</h2>
-              <p>Daftar jadwal latihan yang akan Anda ajar</p>
-            </div>
-            {schedules.map((item, i) => (
-              <div className="sd-schedule-card" key={i}>
-                <div className="sd-schedule-card__date">
-                  <CalendarDays size={24} />
-                </div>
-                <div className="sd-schedule-card__content">
-                  <h3>{item.day}, {item.date}</h3>
-                  <p><Clock size={15} /> {item.time}</p>
-                  <p><Users size={15} /> {item.student}</p>
-                  <p><MapPin size={15} /> {item.location}</p>
-                </div>
-              </div>
-            ))}
           </section>
         );
 
@@ -353,6 +436,7 @@ function DashboardMitra() {
               <h2>Transaksi Pembayaran Terbaru</h2>
               <p>Riwayat pembayaran siswa di cabang Anda</p>
             </div>
+
             <div className="sd-summary-grid">
               <div className="sd-summary-card">
                 <span>Total Transaksi</span>
@@ -363,6 +447,7 @@ function DashboardMitra() {
                 <strong style={{ color: "var(--sd-green)" }}>Rp2.450.000</strong>
               </div>
             </div>
+
             <div className="sd-table-wrap">
               <table className="sd-table">
                 <thead>
@@ -394,82 +479,36 @@ function DashboardMitra() {
           </section>
         );
 
-      case "absensi":
-        return (
-          <section className="sd-panel">
-            <div className="sd-panel__heading">
-              <h2>Rekap Absensi Siswa</h2>
-              <p>Catatan kehadiran pada jadwal yang Anda ajar</p>
-            </div>
-            <div className="sd-summary-grid">
-              <div className="sd-summary-card">
-                <span>Total Pertemuan</span>
-                <strong>{attendance.length}</strong>
-              </div>
-              <div className="sd-summary-card">
-                <span>Tingkat Kehadiran</span>
-                <strong style={{ color: "var(--sd-green)" }}>
-                  {Math.round((attendance.filter((a) => a.status === "Hadir").length / attendance.length) * 100)}%
-                </strong>
-              </div>
-            </div>
-            <div className="sd-table-wrap">
-              <table className="sd-table">
-                <thead>
-                  <tr>
-                    <th>Tanggal</th>
-                    <th>Siswa</th>
-                    <th>Waktu</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attendance.map((a, i) => (
-                    <tr key={i}>
-                      <td>{a.date}</td>
-                      <td>{a.student}</td>
-                      <td>{a.time}</td>
-                      <td>
-                        <span className={`sd-badge ${a.status === "Hadir" ? "sd-badge--success" : "sd-badge--warning"}`}>
-                          {a.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        );
-
       case "profil":
         return (
           <section className="sd-panel">
             <div className="sd-panel__heading">
-              <h2>Informasi Akun Mitra</h2>
-              <p>Data profil Anda sebagai mitra NAILAH JAYA</p>
+              <h2>Informasi Akun Admin</h2>
+              <p>Data profil Anda sebagai Admin NAILAH JAYA</p>
             </div>
+
             <div className="sd-profile">
               <div className="sd-topbar__initial" style={{ width: "60px", height: "60px", fontSize: "22px" }}>
-                {mitra.name.charAt(0)}
+                {admin.name.charAt(0)}
               </div>
               <div>
-                <h3>{mitra.name}</h3>
-                <span>{mitra.role} · {mitra.branch}</span>
+                <h3>{admin.name}</h3>
+                <span>{admin.role} · {getBranchName(admin.branch)}</span>
               </div>
             </div>
+
             <div className="sd-profile-grid">
               <div className="sd-info">
                 <p>Email</p>
-                <strong><Mail size={15} /> {mitra.email}</strong>
+                <strong><Mail size={15} /> {admin.email}</strong>
               </div>
               <div className="sd-info">
                 <p>Nomor Telepon</p>
-                <strong><Phone size={15} /> {mitra.phone}</strong>
+                <strong><Phone size={15} /> {admin.phone}</strong>
               </div>
               <div className="sd-info">
                 <p>Cabang</p>
-                <strong><MapPin size={15} /> {mitra.branch}</strong>
+                <strong><MapPin size={15} /> {getBranchName(admin.branch)}</strong>
               </div>
               <div className="sd-info">
                 <p>Status Akun</p>
@@ -485,7 +524,7 @@ function DashboardMitra() {
   };
 
   return (
-    <div className="sd-layout">
+    <div className="sd-layout sd-admin-layout">
       <aside className="sd-sidebar">
         <div className="sd-sidebar__brand">
           <img src={logo} alt="Logo NAILAH JAYA" />
@@ -556,4 +595,4 @@ function DashboardMitra() {
   );
 }
 
-export default DashboardMitra;
+export default DashboardAdmin;

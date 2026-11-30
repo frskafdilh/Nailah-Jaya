@@ -14,22 +14,62 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
 
     if (!email.trim() || !password.trim()) {
-      setError("Email atau nomor HP dan password harus diisi.");
+      setError("Email dan password harus diisi.");
       return;
     }
 
-    if (role === "siswa") {
-      navigate("/student/dashboard");
-    } else {
-      navigate("/mitra/dashboard");
+    try {
+      setLoading(true);
+
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Login gagal. Periksa kembali akun Anda.");
+      }
+
+      const { token, user } = result.data;
+
+      if (user.role !== role) {
+        setError(
+          role === "siswa"
+            ? "Akun ini bukan akun Siswa."
+            : "Akun ini bukan akun Admin."
+        );
+        return;
+      }
+
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
+
+      if (user.role === "siswa") {
+        navigate("/student/dashboard");
+      } else if (user.role === "admin") {
+        navigate("/dashboard-admin");
+      }
+    } catch (err) {
+      setError(err.message || "Tidak dapat terhubung ke server.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -56,13 +96,13 @@ function Login() {
 
           <button
             type="button"
-            className={role === "mitra" ? "active" : ""}
+            className={role === "admin" ? "active" : ""}
             onClick={() => {
-              setRole("mitra");
+              setRole("admin");
               setError("");
             }}
           >
-            Mitra
+            Admin
           </button>
         </div>
 
@@ -71,8 +111,8 @@ function Login() {
             <Mail className="login-input-icon" size={20} />
             <input
               id="email"
-              type="text"
-              placeholder="Email atau Nomor HP"
+              type="email"
+              placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -100,18 +140,18 @@ function Login() {
                 showPassword ? "Sembunyikan password" : "Lihat password"
               }
             >
-              {showPassword ? (
-                <EyeOff size={21} />
-              ) : (
-                <Eye size={21} />
-              )}
+              {showPassword ? <EyeOff size={21} /> : <Eye size={21} />}
             </button>
           </div>
 
           {error && <p className="login-error">{error}</p>}
 
-          <button type="submit" className="login-button">
-            Login 
+          <button
+            type="submit"
+            className="login-button"
+            disabled={loading}
+          >
+            {loading ? "Memproses..." : "Login"}
           </button>
         </form>
 

@@ -24,13 +24,12 @@ const menu = [
   { label: "Profil Akun", to: "/student/detail", icon: UserRound },
 ];
 
-// Data sementara. Nanti ganti dengan data siswa yang sedang login (API).
-// Sapaan otomatis memakai nama depan dari "name".
+
 const student = {
   name: "Friska Fadilah",
   package: "Paket C",
   status: "Aktif",
-  nextSchedule: "", // kosong = "Belum Tersedia"
+  nextSchedule: "", 
 };
 
 const recentActivities = [
@@ -38,7 +37,6 @@ const recentActivities = [
   { date: "10 Nov 2026", activity: "Teori & Evaluasi", status: "Hadir" },
 ];
 
-// tone: "default" (ikon kuning) | "success" (ikon hijau)
 function StatCard({ icon, label, value, tone = "default" }) {
   const Icon = icon;
 
