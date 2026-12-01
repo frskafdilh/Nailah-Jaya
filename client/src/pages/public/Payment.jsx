@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, QrCode, Wallet, MessageCircle,} from "lucide-react";
+import { ArrowLeft, QrCode, Wallet, MessageCircle } from "lucide-react";
+import qrisImage from "../../assets/qris.jpeg";
+
+const API_URL = "/api";
+const ADMIN_WHATSAPP = "628153399639";
 
 function Payment() {
   const location = useLocation();
@@ -11,8 +15,8 @@ function Payment() {
 
   const [method, setMethod] = useState("qris");
   const [paymentType, setPaymentType] = useState("dp");
-
-  const adminWhatsApp = "628153399639";
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   if (!registration || !selectedPackage) {
     return (
@@ -32,15 +36,10 @@ function Payment() {
     );
   }
 
+  const token = localStorage.getItem("token");
   const price = Number(selectedPackage.price);
   const dpAmount = Math.ceil(price * 0.5);
-
-  const amount =
-    method === "cash"
-      ? price
-      : paymentType === "dp"
-        ? dpAmount
-        : price;
+  const amount = paymentType === "dp" ? dpAmount : price;
 
   const formatPrice = (value) =>
     new Intl.NumberFormat("id-ID", {
@@ -52,32 +51,75 @@ function Payment() {
   const handleBack = () => {
     navigate("/register", {
       state: {
+        packageId: selectedPackage.id,
         packageName: selectedPackage.name,
-        registration,
       },
     });
   };
 
-  const handleWhatsApp = () => {
-    const paymentName =
-      method === "cash"
-        ? "Cash"
-        : paymentType === "dp"
-          ? "QRIS - DP 50%"
-          : "QRIS - Lunas";
+  const handleWhatsApp = async () => {
+    setError("");
 
-    const paymentDescription =
-      method === "cash"
-        ? `Pembayaran dilakukan langsung pada hari pertama latihan.\nNominal pembayaran: ${formatPrice(price)}`
-        : `Nominal pembayaran: ${formatPrice(amount)}\nSaya akan mengirimkan bukti pembayaran melalui chat ini.`;
+    if (!token) {
+      navigate("/login", {
+        state: location.state,
+      });
+      return;
+    }
 
-    const message = `
+    if (!registration.id) {
+      setError("ID pendaftaran tidak ditemukan.");
+      return;
+    }
+
+    if (!Number.isFinite(price) || price <= 0) {
+      setError("Harga paket kursus tidak valid.");
+      return;
+    }
+
+    const whatsappWindow = window.open("about:blank", "_blank");
+
+    try {
+      setSubmitting(true);
+
+      const paymentMethod = method === "qris" ? "transfer" : "tunai";
+      const paymentName = method === "qris" ? "QRIS" : "Tunai";
+      const paymentDescription = paymentType === "dp" ? "DP 50%" : "Lunas";
+
+      const response = await fetch(`${API_URL}/payments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          registration_id: Number(registration.id),
+          amount,
+          payment_type: paymentMethod,
+          notes: `${paymentDescription} melalui ${paymentName}`,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Gagal mencatat pembayaran.");
+      }
+
+      const paymentId = result.data?.id || "-";
+
+      const paymentDescriptionText =
+        method === "qris"
+          ? "Saya melakukan pembayaran melalui QRIS dan mengirimkan bukti pembayaran melalui chat ini."
+          : "Saya akan melakukan pembayaran tunai pada hari pertama latihan. Pembayaran belum saya serahkan.";
+
+      const message = `
 Halo Admin NAILAH JAYA, saya ingin mengonfirmasi pendaftaran kursus mengemudi.
 
-DATA CALON SISWA
+DATA SISWA
 Nama: ${registration.name}
 Nomor WhatsApp: ${registration.phone}
-Alamat: ${registration.address}
+Cabang: ${registration.branch_name || "-"}
 
 DETAIL KURSUS
 Paket Kursus: ${selectedPackage.name}
@@ -85,19 +127,36 @@ Durasi: ${selectedPackage.duration}
 Total Harga: ${formatPrice(price)}
 
 DETAIL PEMBAYARAN
+ID Pembayaran: ${paymentId}
 Metode: ${paymentName}
-${paymentDescription}
+Jenis Pembayaran: ${paymentDescription}
+Jumlah Pembayaran: ${formatPrice(amount)}
 
-Mohon bantuannya untuk memeriksa pendaftaran saya.
+${paymentDescriptionText}
+
+Mohon bantuannya untuk memeriksa pembayaran dan menjadwalkan waktu kursus untuk saya.
 
 Terima kasih.
-    `.trim();
+      `.trim();
 
-    window.open(
-      `https://wa.me/${adminWhatsApp}?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
+      const whatsappUrl = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(message)}`;
+
+      if (whatsappWindow) {
+        whatsappWindow.location.href = whatsappUrl;
+      } else {
+        window.location.href = whatsappUrl;
+      }
+
+      navigate("/student/dashboard");
+    } catch (err) {
+      if (whatsappWindow) {
+        whatsappWindow.close();
+      }
+
+      setError(err.message || "Terjadi kesalahan saat mencatat pembayaran.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -107,6 +166,7 @@ Terima kasih.
           type="button"
           className="payment-back"
           onClick={handleBack}
+          disabled={submitting}
         >
           <ArrowLeft size={18} />
           Kembali
@@ -116,8 +176,8 @@ Terima kasih.
           <span>NAILAH JAYA</span>
           <h1>Pembayaran Kursus</h1>
           <p>
-            Pilih metode pembayaran dan lanjutkan konfirmasi melalui
-            WhatsApp Admin.
+            Pilih metode pembayaran dan lanjutkan konfirmasi melalui WhatsApp
+            Admin.
           </p>
         </div>
 
@@ -137,8 +197,8 @@ Terima kasih.
               </div>
 
               <div className="payment-detail">
-                <span>Alamat</span>
-                <strong>{registration.address}</strong>
+                <span>Cabang</span>
+                <strong>{registration.branch_name || "-"}</strong>
               </div>
 
               <div className="payment-detail">
@@ -160,6 +220,7 @@ Terima kasih.
                   type="button"
                   className={`payment-method ${method === "qris" ? "active" : ""}`}
                   onClick={() => setMethod("qris")}
+                  disabled={submitting}
                 >
                   <QrCode size={22} />
                   <span>QRIS</span>
@@ -170,63 +231,62 @@ Terima kasih.
                   type="button"
                   className={`payment-method ${method === "cash" ? "active" : ""}`}
                   onClick={() => setMethod("cash")}
+                  disabled={submitting}
                 >
                   <Wallet size={22} />
-                  <span>Cash</span>
+                  <span>Tunai</span>
                   <small>Bayar saat hari latihan</small>
                 </button>
               </div>
 
+              <h3 className="payment-subtitle">Pilihan Pembayaran</h3>
+
+              <div className="payment-options">
+                <label className={paymentType === "dp" ? "active" : ""}>
+                  <input
+                    type="radio"
+                    name="paymentType"
+                    value="dp"
+                    checked={paymentType === "dp"}
+                    onChange={() => setPaymentType("dp")}
+                    disabled={submitting}
+                  />
+                  <span>
+                    <strong>DP 50%</strong>
+                    <small>{formatPrice(dpAmount)}</small>
+                  </span>
+                </label>
+
+                <label className={paymentType === "full" ? "active" : ""}>
+                  <input
+                    type="radio"
+                    name="paymentType"
+                    value="full"
+                    checked={paymentType === "full"}
+                    onChange={() => setPaymentType("full")}
+                    disabled={submitting}
+                  />
+                  <span>
+                    <strong>Bayar Lunas</strong>
+                    <small>{formatPrice(price)}</small>
+                  </span>
+                </label>
+              </div>
+
               {method === "qris" && (
-                <>
-                  <h3 className="payment-subtitle">
-                    Pilihan Pembayaran
-                  </h3>
+                <div className="payment-qr">
+                  <img
+                    src={qrisImage}
+                    alt="QRIS NAILAH JAYA"
+                    className="payment-qr-image"
+                  />
 
-                  <div className="payment-options">
-                    <label className={paymentType === "dp" ? "active" : ""}>
-                      <input
-                        type="radio"
-                        name="paymentType"
-                        value="dp"
-                        checked={paymentType === "dp"}
-                        onChange={() => setPaymentType("dp")}
-                      />
-                      <span>
-                        <strong>DP 50%</strong>
-                        <small>{formatPrice(dpAmount)}</small>
-                      </span>
-                    </label>
-
-                    <label className={paymentType === "full" ? "active" : ""}>
-                      <input
-                        type="radio"
-                        name="paymentType"
-                        value="full"
-                        checked={paymentType === "full"}
-                        onChange={() => setPaymentType("full")}
-                      />
-                      <span>
-                        <strong>Bayar Lunas</strong>
-                        <small>{formatPrice(price)}</small>
-                      </span>
-                    </label>
-                  </div>
-
-                  <div className="payment-qr">
-                    <div className="payment-qr-placeholder">
-                      <QrCode size={68} />
-                      <strong>QRIS NAILAH JAYA</strong>
-                      <span>Menunggu QRIS resmi dari mitra</span>
-                    </div>
-
-                    <p>
-                      Setelah QRIS resmi tersedia, lakukan pembayaran
-                      sesuai nominal yang dipilih. Kirim bukti pembayaran
-                      melalui WhatsApp Admin untuk proses verifikasi.
-                    </p>
-                  </div>
-                </>
+                  <p>
+                    Scan QRIS untuk melakukan pembayaran sesuai nominal yang
+                    dipilih. Setelah membayar, kirim bukti pembayaran melalui
+                    WhatsApp Admin untuk proses verifikasi.
+                  </p>
+                </div>
               )}
 
               {method === "cash" && (
@@ -234,12 +294,15 @@ Terima kasih.
                   <Wallet size={28} />
                   <h3>Pembayaran Tunai</h3>
                   <p>
-                    Pembayaran dilakukan langsung kepada mitra pada
-                    hari pertama latihan. Anda tidak perlu membayar
-                    sekarang.
+                    Pembayaran dilakukan langsung kepada mitra pada hari pertama
+                    latihan.
                   </p>
-                  <strong>{formatPrice(price)}</strong>
-                  <span>Total pembayaran saat hari latihan</span>
+                  <strong>{formatPrice(amount)}</strong>
+                  <span>
+                    {paymentType === "dp"
+                      ? "Pembayaran DP 50% saat hari latihan"
+                      : "Pembayaran lunas saat hari latihan"}
+                  </span>
                 </div>
               )}
             </div>
@@ -250,42 +313,37 @@ Terima kasih.
 
             <div className="payment-detail">
               <span>Metode</span>
-              <strong>{method === "qris" ? "QRIS" : "Cash"}</strong>
+              <strong>{method === "qris" ? "QRIS" : "Tunai"}</strong>
             </div>
 
             <div className="payment-detail">
               <span>Jenis Pembayaran</span>
-              <strong>
-                {method === "cash"
-                  ? "Bayar saat latihan"
-                  : paymentType === "dp"
-                    ? "DP 50%"
-                    : "Lunas"}
-              </strong>
+              <strong>{paymentType === "dp" ? "DP 50%" : "Lunas"}</strong>
             </div>
 
             <div className="payment-summary-total">
-              <span>
-                {method === "cash"
-                  ? "Total Pembayaran"
-                  : "Jumlah Pembayaran"}
-              </span>
+              <span>Jumlah Pembayaran</span>
               <h2>{formatPrice(amount)}</h2>
             </div>
+
+            {error && <p className="form-error">{error}</p>}
 
             <button
               type="button"
               className="payment-button"
               onClick={handleWhatsApp}
+              disabled={submitting}
             >
               <MessageCircle size={19} />
-              Konfirmasi melalui WhatsApp
+              {submitting
+                ? "Mencatat Pembayaran..."
+                : "Konfirmasi melalui WhatsApp"}
             </button>
 
             <p className="payment-note">
               {method === "qris"
-                ? "Konfirmasi akan diteruskan ke WhatsApp Admin. Pembayaran perlu diperiksa dan disetujui oleh Admin."
-                : "Konfirmasi pendaftaran melalui WhatsApp. Pembayaran dilakukan pada hari pertama latihan."}
+                ? "Pembayaran menunggu verifikasi Admin setelah bukti pembayaran dikirim."
+                : "Pembayaran tunai dilakukan pada hari pertama latihan dan diverifikasi Admin setelah diterima."}
             </p>
           </div>
         </div>

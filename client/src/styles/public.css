@@ -98,10 +98,7 @@
   min-height: 560px;
   max-height: 900px;
   padding: clamp(78px, 11vh, 108px) 24px 60px;
-  background-image: url("../assets/hero.png");
-  background-position: center 65%;
-  background-repeat: no-repeat;
-  background-size: cover;
+  background: url("../assets/hero.png") center 65% / cover no-repeat;
 }
 
 .hero-container {
@@ -201,6 +198,8 @@
 }
 
 .packages {
+  padding-right: 6%;
+  padding-left: 6%;
   background: linear-gradient(135deg, #fffdf9 0%, #ffffff 55%, #f8f9fc 100%);
 }
 
@@ -279,6 +278,23 @@
   z-index: 1;
 }
 
+.advantages-container,
+.about-container {
+  max-width: 1150px;
+  margin: 0 auto;
+}
+
+.packages-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.location-container,
+.contact-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
 .advantages-heading,
 .packages-heading,
 .location-heading,
@@ -342,12 +358,6 @@
   line-height: 1.7;
 }
 
-.advantages-container,
-.about-container {
-  max-width: 1150px;
-  margin: 0 auto;
-}
-
 .advantages-heading,
 .about-heading {
   max-width: 760px;
@@ -356,12 +366,32 @@
   text-align: center;
 }
 
+.packages-heading,
+.location-heading,
+.contact-heading {
+  text-align: center;
+}
+
+.packages-heading p,
+.location-heading p {
+  max-width: 700px;
+  margin: 0 auto;
+}
+
 .advantages-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   max-width: 1040px;
   margin: 0 auto;
   gap: 22px;
+}
+
+.advantage-card,
+.package-card,
+.location-card,
+.about-description-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  will-change: transform;
 }
 
 .advantage-card {
@@ -430,8 +460,6 @@
   color: #293b63;
   font-size: 23px;
 }
-
-/* About */
 
 .about-content {
   display: grid;
@@ -584,28 +612,6 @@
   color: #82796f;
   font-size: 12px;
   line-height: 1.5;
-}
-
-.packages {
-  padding-right: 6%;
-  padding-left: 6%;
-}
-
-.packages-container {
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.packages-heading,
-.location-heading,
-.contact-heading {
-  text-align: center;
-}
-
-.packages-heading p,
-.location-heading p {
-  max-width: 700px;
-  margin: 0 auto;
 }
 
 .packages-grid {
@@ -933,11 +939,6 @@
   padding-left: 6%;
 }
 
-.location-container {
-  max-width: 1100px;
-  margin: 0 auto;
-}
-
 .location-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1043,11 +1044,6 @@
 .contact {
   padding-right: 6%;
   padding-left: 6%;
-}
-
-.contact-container {
-  max-width: 1100px;
-  margin: 0 auto;
 }
 
 .contact-heading {
@@ -1429,8 +1425,6 @@
   color: #c8754d;
 }
 
-/* Payment */
-
 .payment {
   min-height: 100vh;
   padding: 50px 20px 80px;
@@ -1544,7 +1538,8 @@
   font-size: 21px;
 }
 
-.payment-methods {
+.payment-methods,
+.payment-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
@@ -1598,12 +1593,6 @@
   font-weight: 700;
 }
 
-.payment-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
 .payment-options label {
   display: flex;
   align-items: flex-start;
@@ -1653,29 +1642,13 @@
   text-align: center;
 }
 
-.payment-qr-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 210px;
-  height: 210px;
-  margin: 0 auto;
-  border: 2px dashed #e5b997;
-  border-radius: 13px;
-  background: #fff8f1;
-  color: #c8754d;
-}
-
-.payment-qr-placeholder strong {
-  color: #293b63;
-  font-size: 13px;
-}
-
-.payment-qr-placeholder span {
-  color: #888078;
-  font-size: 11px;
+.payment-qr-image {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 16px;
+  object-fit: contain;
 }
 
 .payment-qr p {
@@ -1769,10 +1742,15 @@
   transition: 0.25s ease;
 }
 
-.payment-button:hover {
+.payment-button:hover:not(:disabled) {
   transform: translateY(-2px);
   background: linear-gradient(120deg, #d9824b, #e99560);
   box-shadow: 0 6px 15px rgba(201, 117, 77, 0.2);
+}
+
+.payment-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .payment-note {
@@ -1842,14 +1820,6 @@
 
 .reveal-delay-4 {
   transition-delay: 0.48s;
-}
-
-.advantage-card,
-.package-card,
-.location-card,
-.about-description-card {
-  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-  will-change: transform;
 }
 
 .package-card:hover,
@@ -1977,8 +1947,6 @@
     min-height: 540px;
     padding: 76px 20px 36px;
     background-position: 75% center;
-    background-repeat: no-repeat;
-    background-size: cover;
   }
 
   .hero-content {
@@ -2092,10 +2060,6 @@
     padding-left: 5%;
   }
 
-  .contact-heading {
-    margin-bottom: 18px;
-  }
-
   .contact-cards {
     grid-template-columns: 1fr;
     gap: 14px;
@@ -2120,10 +2084,7 @@
     gap: 22px;
   }
 
-  .about-heading p {
-    font-size: 13px;
-  }
-
+  .about-heading p,
   .about-description-card p {
     font-size: 13px;
   }
@@ -2215,8 +2176,6 @@
     min-height: 560px;
     max-height: none;
     padding: 72px 16px 42px;
-    background-repeat: no-repeat;
-    background-size: cover;
   }
 
   .hero-content h1 {
@@ -2530,9 +2489,8 @@
     font-size: 22px;
   }
 
-  .payment-qr-placeholder {
+  .payment-qr-image {
     width: 190px;
-    height: 190px;
   }
 
   .payment-button {

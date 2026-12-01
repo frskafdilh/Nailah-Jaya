@@ -5,6 +5,7 @@ import Register from "./pages/public/Register";
 import Payment from "./pages/public/Payment";
 
 import Login from "./pages/auth/login";
+import RegisterAccount from "./pages/auth/RegisterAccount";
 
 import StudentDashboard from "./pages/student/StudentDashboard";
 import StudentDetail from "./pages/student/StudentDetail";
@@ -25,9 +26,10 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register-account" element={<RegisterAccount />} />
         <Route path="/register" element={<Register />} />
         <Route path="/payment" element={<Payment />} />
-        <Route path="/login" element={<Login />} />
 
         <Route path="/dashboard-admin" element={<DashboardAdmin />} />
         <Route

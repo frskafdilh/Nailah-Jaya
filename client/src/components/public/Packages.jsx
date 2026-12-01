@@ -11,7 +11,7 @@ function Packages() {
   useEffect(() => {
     const fetchPackages = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/packages");
+        const response = await fetch("/api/packages");
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -42,7 +42,7 @@ function Packages() {
   };
 
   const handleSelectPackage = (item) => {
-    navigate("/register", {
+    navigate("/login", {
       state: {
         packageName: item.name,
         packageId: item.id,
@@ -58,9 +58,11 @@ function Packages() {
             <CarFront size={16} />
             PILIHAN KURSUS
           </div>
+
           <h2>
             <span>Paket Kursus</span> Mengemudi
           </h2>
+
           <p>
             Temukan paket kursus yang sesuai dengan kebutuhan
             dan waktu belajar Anda.
@@ -77,10 +79,13 @@ function Packages() {
               {regularPackages.map((item) => (
                 <div className="package-card" key={item.id}>
                   <h3>{item.name}</h3>
+
                   <p className="package-duration">
                     {item.duration_days} Hari · 1 Jam/Hari
                   </p>
+
                   <h4>{formatPrice(item.price)}</h4>
+
                   <button
                     className="package-button"
                     onClick={() => handleSelectPackage(item)}
@@ -97,7 +102,9 @@ function Packages() {
                   <span className="private-label">
                     LAYANAN TAMBAHAN
                   </span>
+
                   <h3>Kursus Privat</h3>
+
                   <p>
                     Belajar mengemudi secara privat sesuai kebutuhan Anda.
                   </p>
@@ -105,7 +112,9 @@ function Packages() {
 
                 <div className="private-price">
                   <span>1 Jam</span>
+
                   <h4>{formatPrice(privatePackage.price)}</h4>
+
                   <button
                     className="package-button"
                     onClick={() => handleSelectPackage(privatePackage)}
