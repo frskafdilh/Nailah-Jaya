@@ -26,10 +26,10 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/register-account" element={<RegisterAccount />} />
         <Route path="/payment" element={<Payment />} />
-        <Route path="/login" element={<Login />} />
 
         <Route path="/dashboard-admin" element={<DashboardAdmin />} />
         <Route

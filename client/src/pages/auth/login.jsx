@@ -73,13 +73,44 @@ function Login() {
         return;
       }
 
+      if (user.role === "admin") {
+        localStorage.setItem("token", token);
+        localStorage.setItem("user", JSON.stringify(user));
+        navigate("/dashboard-admin");
+        return;
+      }
+
+      const registrationResponse = await fetch("/api/registrations/me", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const registrationResult = await registrationResponse.json();
+
+      if (
+        !registrationResponse.ok ||
+        !registrationResult.success
+      ) {
+        throw new Error(
+          registrationResult.message ||
+            "Gagal memeriksa data pendaftaran."
+        );
+      }
+
+      if (!Array.isArray(registrationResult.data)) {
+        throw new Error("Format data pendaftaran tidak sesuai.");
+      }
+
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
 
-      if (user.role === "siswa") {
+      if (registrationResult.data.length === 0) {
+        navigate("/register", {
+          state: location.state,
+        });
+      } else {
         navigate("/student/dashboard");
-      } else if (user.role === "admin") {
-        navigate("/dashboard-admin");
       }
     } catch (err) {
       setError(err.message || "Tidak dapat terhubung ke server.");
