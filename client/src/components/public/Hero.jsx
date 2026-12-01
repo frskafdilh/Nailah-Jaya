@@ -16,7 +16,7 @@ function Hero() {
           </h2>
 
           <div className="hero-actions">
-            <a href="/register" className="hero-button">
+            <a href="/login" className="hero-button">
               Daftar Online
             </a>
 
