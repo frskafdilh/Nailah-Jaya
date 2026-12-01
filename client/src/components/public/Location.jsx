@@ -1,6 +1,6 @@
-import cabang1Image from "../assets/cabang-1.jpg";
-import cabang2Image from "../assets/cabang-2.jpg";
-import cabang3Image from "../assets/cabang-3.jpg";
+import cabang1Image from "../../assets/cabang-1.jpg";
+import cabang2Image from "../../assets/cabang-2.jpg";
+import cabang3Image from "../../assets/cabang-3.jpg";
 import { MapPin } from "lucide-react";
 
 const locations = [

@@ -1,7 +1,24 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Home from "./pages/Home";
-import Register from "./pages/Register";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+
+import Home from "./pages/public/Home";
+import Register from "./pages/public/Register";
+import Payment from "./pages/public/Payment";
+
+import Login from "./pages/auth/login";
+
+import StudentDashboard from "./pages/student/StudentDashboard";
+import StudentDetail from "./pages/student/StudentDetail";
+import StudentSchedule from "./pages/student/StudentSchedule";
+
+import DashboardAdmin from "./pages/admin/DashboardAdmin";
+import AdminDetail from "./pages/admin/AdminDetail";
+
+import ChatWidget from "./components/chatbot/ChatWidget";
+
+import "./styles/global.css";
 import "./styles/public.css";
+import "./styles/student.css";
+import "./styles/mitra.css";
 
 function App() {
   return (
@@ -9,7 +26,22 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/payment" element={<Payment />} />
+        <Route path="/login" element={<Login />} />
+
+        <Route path="/dashboard-admin" element={<DashboardAdmin />} />
+        <Route
+          path="/dashboard-mitra"
+          element={<Navigate to="/dashboard-admin" replace />}
+        />
+        <Route path="/admin/:page" element={<AdminDetail />} />
+
+        <Route path="/student/dashboard" element={<StudentDashboard />} />
+        <Route path="/student/detail" element={<StudentDetail />} />
+        <Route path="/student/schedule" element={<StudentSchedule />} />
       </Routes>
+
+      <ChatWidget />
     </BrowserRouter>
   );
 }

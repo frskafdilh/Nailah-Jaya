@@ -1,0 +1,451 @@
+/* ==================================================
+   NAILAH JAYA
+   DASHBOARD MITRA - LAYOUT & KOMPONEN
+================================================== */
+
+/* Reset button menu */
+.sd-sidebar__btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* Layout grid */
+.sd-mitra-grid {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.sd-mitra-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.sd-mitra-grid .sd-panel {
+  margin-bottom: 0;
+}
+
+/* Grafik */
+.sd-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 4px;
+}
+
+/* Badge */
+.sd-badge--warning {
+  background: #fff0e5;
+  color: #c8754d;
+}
+
+/* Jadwal list */
+.sd-today-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sd-today-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  background: #fffcf4;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.sd-today-list li:hover {
+  transform: translateX(4px);
+  border-color: var(--sd-orange);
+}
+
+.sd-today-list__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: var(--sd-yellow);
+  color: var(--sd-navy);
+}
+
+.sd-today-list__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sd-today-list__text strong {
+  color: var(--sd-navy);
+  font-size: 14px;
+}
+
+.sd-today-list__text span {
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+
+/* Tombol icon */
+.sd-btn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--sd-border);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--sd-navy);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sd-btn-icon:hover {
+  background: var(--sd-yellow);
+  border-color: var(--sd-orange);
+  color: var(--sd-orange);
+}
+
+/* ==================================================
+   FORM JADWAL LATIHAN
+================================================== */
+
+.sd-schedule-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.sd-schedule-toolbar p {
+  margin: 0;
+  color: var(--sd-muted);
+  font-size: 13px;
+}
+
+.sd-schedule-add-btn,
+.sd-schedule-save-btn,
+.sd-schedule-cancel-btn,
+.sd-schedule-attendance-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sd-schedule-add-btn,
+.sd-schedule-save-btn {
+  border: 1px solid var(--sd-orange);
+  background: var(--sd-orange);
+  color: #ffffff;
+}
+
+.sd-schedule-add-btn:hover,
+.sd-schedule-save-btn:hover {
+  background: #d9824e;
+  border-color: #d9824e;
+}
+
+.sd-schedule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  margin: 20px 0;
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  background: #fffcf4;
+}
+
+.sd-schedule-form h3 {
+  margin: 0;
+  color: var(--sd-navy);
+  font-size: 17px;
+}
+
+.sd-schedule-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.sd-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.sd-form-field--full {
+  grid-column: 1 / -1;
+}
+
+.sd-form-field label {
+  color: var(--sd-navy);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sd-form-field input,
+.sd-form-field select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--sd-border);
+  border-radius: 8px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--sd-navy);
+  box-sizing: border-box;
+}
+
+.sd-form-field input:focus,
+.sd-form-field select:focus {
+  outline: none;
+  border-color: var(--sd-orange);
+  box-shadow: 0 0 0 2px rgba(233, 149, 96, 0.12);
+}
+
+.sd-schedule-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.sd-schedule-cancel-btn {
+  border: 1px solid var(--sd-border);
+  background: #ffffff;
+  color: var(--sd-navy);
+}
+
+.sd-schedule-cancel-btn:hover {
+  background: #f5f5f5;
+}
+
+/* ==================================================
+   KARTU JADWAL
+================================================== */
+
+.sd-schedule-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 17px;
+  margin-bottom: 13px;
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  background: #fffcf4;
+}
+
+.sd-schedule-card__date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 45px;
+  height: 45px;
+  border-radius: 11px;
+  background: var(--sd-yellow);
+  color: var(--sd-navy);
+}
+
+.sd-schedule-card__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.sd-schedule-card__content h3 {
+  margin: 0 0 10px;
+  color: var(--sd-navy);
+  font-size: 15px;
+}
+
+.sd-schedule-card__content p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0 0;
+  color: var(--sd-muted);
+  font-size: 12px;
+}
+
+.sd-schedule-card__actions {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.sd-schedule-attendance-btn {
+  border: 1px solid var(--sd-border);
+  background: #ffffff;
+  color: var(--sd-navy);
+  white-space: nowrap;
+}
+
+.sd-schedule-attendance-btn:hover {
+  border-color: var(--sd-orange);
+  background: var(--sd-yellow);
+}
+
+/* ==================================================
+   STATUS PRESENSI
+================================================== */
+
+.sd-attendance-select {
+  min-width: 125px;
+  padding: 8px 10px;
+  border: 1px solid var(--sd-border);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--sd-navy);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sd-attendance-select:focus {
+  outline: none;
+  border-color: var(--sd-orange);
+}
+
+/* ==================================================
+   RESPONSIVE
+================================================== */
+
+@media (max-width: 1100px) {
+  .sd-mitra-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .sd-schedule-form {
+    padding: 16px;
+  }
+
+  .sd-schedule-form__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sd-form-field--full {
+    grid-column: auto;
+  }
+
+  .sd-schedule-card {
+    flex-wrap: wrap;
+  }
+
+  .sd-schedule-card__actions {
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .sd-schedule-toolbar {
+    align-items: flex-start;
+  }
+}
+
+.sd-admin-layout .sd-sidebar {
+  background: #fdf0c4;
+  color: #293b63;
+  border-right: 1px solid #eadba9;
+}
+
+.sd-admin-layout .sd-sidebar__brand h2 {
+  color: #293b63;
+}
+
+.sd-admin-layout .sd-sidebar__link {
+  color: #293b63;
+}
+
+.sd-admin-layout .sd-sidebar__link:hover {
+  background: #f5e5ad;
+  color: #293b63;
+}
+
+.sd-admin-layout .sd-sidebar__link.is-active {
+  background: #e99560;
+  color: #ffffff;
+}
+
+.sd-admin-layout .sd-sidebar__logout {
+  color: #293b63;
+}
+
+.sd-admin-layout .sd-sidebar__logout:hover {
+  background: #f5e5ad;
+  color: #293b63;
+}
+
+.sd-layout .sd-sidebar {
+  background: #fdf0c4;
+  color: #293b63;
+  border-right: 1px solid #eadba9;
+}
+
+.sd-layout .sd-sidebar__brand h2 {
+  color: #293b63;
+}
+
+.sd-layout .sd-sidebar__link {
+  color: #293b63;
+}
+
+.sd-layout .sd-sidebar__link:hover {
+  background: #f5e5ad;
+  color: #293b63;
+}
+
+.sd-layout .sd-sidebar__link.is-active {
+  background: #e99560;
+  color: #ffffff;
+}
+
+.sd-layout .sd-sidebar__logout {
+  color: #293b63;
+}
+
+.sd-layout .sd-sidebar__logout:hover {
+  background: #f5e5ad;
+  color: #293b63;
+}
