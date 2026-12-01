@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AdminAttendance from "./AdminAttendance";
@@ -19,7 +20,6 @@ import {
   Clock,
   ArrowRight,
   ArrowLeft,
-  CheckCircle,
   MapPin,
   Phone,
   Mail,
@@ -37,13 +37,6 @@ const menu = [
   { label: "Rekap Absensi", page: "absensi", icon: ClipboardList },
   { label: "Profil", page: "profil", icon: UserRound },
 ];
-
-const admin = {
-  name: "Admin Nailah Jaya",
-  email: "admin@nailahjaya.com",
-  phone: "081234567890",
-  role: "Admin / Instruktur",
-};
 
 const pageTitles = {
   dashboard: "Dashboard Admin",
@@ -77,6 +70,15 @@ const monthNames = [
   "Nov",
   "Des",
 ];
+
+function getStoredUser() {
+  try {
+    const user = localStorage.getItem("user");
+    return user ? JSON.parse(user) : null;
+  } catch {
+    return null;
+  }
+}
 
 function getJakartaDateParts(value) {
   if (!value) return null;
@@ -127,6 +129,7 @@ function normalizePaymentStatus(value) {
 
   if (status === "lunas") return "Lunas";
   if (status === "dp") return "DP";
+
   if (status === "belum bayar" || status === "belum_bayar") {
     return "Belum Bayar";
   }
@@ -159,6 +162,7 @@ function StatCard({ icon, label, value }) {
       <div className="sd-stat__icon">
         <Icon size={24} />
       </div>
+
       <div>
         <p className="sd-stat__label">{label}</p>
         <strong className="sd-stat__value">{value}</strong>
@@ -304,6 +308,7 @@ function RegistrationChart({ data }) {
 function DashboardAdmin() {
   const [activePage, setActivePage] = useState("dashboard");
   const [branches, setBranches] = useState([]);
+  const [admin] = useState(() => getStoredUser());
 
   const [summary, setSummary] = useState({
     totalRegistrations: 0,
@@ -320,7 +325,10 @@ function DashboardAdmin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const firstName = admin.name.split(" ")[0];
+  const adminName = admin?.name || "Admin";
+  const firstName = adminName.split(" ")[0];
+  const adminRole =
+    admin?.role === "admin" ? "Admin" : admin?.role || "-";
 
   useEffect(() => {
     let mounted = true;
@@ -340,6 +348,7 @@ function DashboardAdmin() {
         }
 
         const summaryData = summaryResult.data || {};
+
         const branchData = Array.isArray(branchResult.data)
           ? branchResult.data
           : [];
@@ -418,12 +427,16 @@ function DashboardAdmin() {
     return branch?.name || branchName;
   };
 
-  const mainBranch =
-    branches.find((branch) => branch.is_main) || branches[0];
+  const mainBranch = branches.find((branch) => branch.is_main);
 
   const handleMenuClick = (page) => {
     setActivePage(page);
     window.scrollTo(0, 0);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
   };
 
   const renderDashboard = () => (
@@ -619,13 +632,13 @@ function DashboardAdmin() {
                   fontSize: "22px",
                 }}
               >
-                {admin.name.charAt(0)}
+                {adminName.charAt(0).toUpperCase()}
               </div>
 
               <div>
-                <h3>{admin.name}</h3>
+                <h3>{adminName}</h3>
                 <span>
-                  {admin.role} · {mainBranch?.name || "-"}
+                  {adminRole} · {mainBranch?.name || "-"}
                 </span>
               </div>
             </div>
@@ -634,28 +647,21 @@ function DashboardAdmin() {
               <div className="sd-info">
                 <p>Email</p>
                 <strong>
-                  <Mail size={15} /> {admin.email}
+                  <Mail size={15} /> {admin?.email || "-"}
                 </strong>
               </div>
 
               <div className="sd-info">
                 <p>Nomor Telepon</p>
                 <strong>
-                  <Phone size={15} /> {admin.phone}
+                  <Phone size={15} /> {admin?.phone || "-"}
                 </strong>
               </div>
 
               <div className="sd-info">
-                <p>Cabang</p>
+                <p>Cabang Utama</p>
                 <strong>
                   <MapPin size={15} /> {mainBranch?.name || "-"}
-                </strong>
-              </div>
-
-              <div className="sd-info">
-                <p>Status Akun</p>
-                <strong>
-                  <CheckCircle size={15} /> Terverifikasi
                 </strong>
               </div>
             </div>
@@ -691,7 +697,11 @@ function DashboardAdmin() {
           ))}
         </nav>
 
-        <Link to="/" className="sd-sidebar__logout">
+        <Link
+          to="/"
+          className="sd-sidebar__logout"
+          onClick={handleLogout}
+        >
           <LogOut size={19} />
           <span>Logout</span>
         </Link>
@@ -732,7 +742,7 @@ function DashboardAdmin() {
             </button>
 
             <div className="sd-topbar__initial">
-              {firstName.charAt(0)}
+              {firstName.charAt(0).toUpperCase()}
             </div>
           </div>
         </header>

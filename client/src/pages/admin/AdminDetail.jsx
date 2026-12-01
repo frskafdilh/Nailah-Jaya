@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -13,7 +14,6 @@ import {
   CheckCircle,
   Clock,
   MapPin,
-  Phone,
   Mail,
   Eye,
   FolderPlus,
@@ -21,9 +21,11 @@ import {
   X,
   Save,
   ClipboardCheck,
+  RefreshCw,
 } from "lucide-react";
 
 import logo from "../../assets/logo.png";
+import { apiRequest } from "../../services/api";
 import "../../styles/student.css";
 import "../../styles/mitra.css";
 
@@ -36,135 +38,6 @@ const menu = [
   { label: "Profil", page: "profil", icon: UserRound },
 ];
 
-const students = [
-  {
-    id: 1,
-    name: "Budi Santoso",
-    package: "Paket C",
-    branch: "Cabang Pusat",
-    status: "Aktif",
-    progress: 60,
-  },
-  {
-    id: 2,
-    name: "Siti Aminah",
-    package: "Paket B",
-    branch: "Cabang Utara",
-    status: "Aktif",
-    progress: 30,
-  },
-  {
-    id: 3,
-    name: "Andi Pratama",
-    package: "Paket B",
-    branch: "Cabang Pusat",
-    status: "Selesai",
-    progress: 100,
-  },
-  {
-    id: 4,
-    name: "Dewi Lestari",
-    package: "Paket A",
-    branch: "Cabang Selatan",
-    status: "Aktif",
-    progress: 15,
-  },
-];
-
-const initialSchedules = [
-  {
-    id: 1,
-    date: "2026-11-30",
-    day: "Senin",
-    time: "09.00 - 10.00",
-    instructor: "Pak Joko",
-    student: "Budi Santoso",
-    location: "Lapangan Pusat",
-  },
-  {
-    id: 2,
-    date: "2026-11-30",
-    day: "Senin",
-    time: "13.00 - 14.00",
-    instructor: "Bu Rina",
-    student: "Siti Aminah",
-    location: "Lapangan Utara",
-  },
-  {
-    id: 3,
-    date: "2026-12-01",
-    day: "Selasa",
-    time: "10.00 - 11.00",
-    instructor: "Pak Joko",
-    student: "Dewi Lestari",
-    location: "Lapangan Pusat",
-  },
-];
-
-const payments = [
-  {
-    date: "28 Nov 2026",
-    student: "Budi Santoso",
-    desc: "Cicilan 2 Paket C",
-    amount: "Rp750.000",
-    status: "Lunas",
-  },
-  {
-    date: "27 Nov 2026",
-    student: "Siti Aminah",
-    desc: "DP Paket B",
-    amount: "Rp500.000",
-    status: "Lunas",
-  },
-  {
-    date: "25 Nov 2026",
-    student: "Dewi Lestari",
-    desc: "Pembayaran Paket A",
-    amount: "Rp1.200.000",
-    status: "Pending",
-  },
-];
-
-const initialAttendance = [
-  {
-    id: 1,
-    date: "2026-11-28",
-    student: "Budi Santoso",
-    time: "09.00 - 10.00",
-    status: "Hadir",
-  },
-  {
-    id: 2,
-    date: "2026-11-28",
-    student: "Siti Aminah",
-    time: "13.00 - 14.00",
-    status: "Hadir",
-  },
-  {
-    id: 3,
-    date: "2026-11-27",
-    student: "Andi Pratama",
-    time: "10.00 - 11.00",
-    status: "Izin",
-  },
-];
-
-const attendanceOptions = [
-  "Belum Diisi",
-  "Hadir",
-  "Izin",
-  "Sakit",
-  "Tidak Hadir",
-];
-
-const adminProfile = {
-  name: "Admin Nailah Jaya",
-  email: "admin@nailahjaya.com",
-  phone: "081234567890",
-  branch: "Cabang Pusat",
-  role: "Admin / Instruktur",
-};
-
 const pageTitles = {
   siswa: "Data Siswa",
   jadwal: "Jadwal Mengajar",
@@ -174,17 +47,34 @@ const pageTitles = {
 };
 
 const pageDescriptions = {
-  siswa: "Kelola data siswa yang terdaftar di cabang Anda",
-  jadwal: "Kelola jadwal latihan siswa di cabang Anda",
-  pembayaran: "Transaksi pembayaran siswa di cabang Anda",
-  absensi: "Rekap kehadiran siswa pada jadwal Anda",
+  siswa: "Data siswa dengan pendaftaran yang telah diterima",
+  jadwal: "Kelola jadwal latihan siswa",
+  pembayaran: "Transaksi pembayaran siswa",
+  absensi: "Rekap kehadiran siswa",
   profil: "Informasi akun admin Anda",
 };
+
+const attendanceLabels = {
+  hadir: "Hadir",
+  izin: "Izin",
+  sakit: "Sakit",
+  alpha: "Alpha",
+  belum_diisi: "Belum Diisi",
+};
+
+function getArray(response) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  return [];
+}
 
 function formatDate(date) {
   if (!date) return "-";
 
-  return new Date(`${date}T00:00:00`).toLocaleDateString("id-ID", {
+  const value = String(date).slice(0, 10);
+
+  return new Date(`${value}T00:00:00`).toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -194,11 +84,49 @@ function formatDate(date) {
 function getDayName(date) {
   if (!date) return "";
 
-  const day = new Date(`${date}T00:00:00`).toLocaleDateString("id-ID", {
-    weekday: "long",
-  });
+  const day = new Date(`${String(date).slice(0, 10)}T00:00:00`)
+    .toLocaleDateString("id-ID", { weekday: "long" });
 
   return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
+function formatTime(time) {
+  if (!time) return "-";
+  return String(time).slice(0, 5).replace(":", ".");
+}
+
+function formatCurrency(amount) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(Number(amount) || 0);
+}
+
+function getUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function getStudentName(registration) {
+  return (
+    registration.student_name ||
+    registration.name ||
+    registration.nama ||
+    registration.user_name ||
+    "-"
+  );
+}
+
+function getRegistrationId(registration) {
+  return registration.id ?? registration.registration_id;
+}
+
+function getRegistrationStudentId(registration) {
+  return registration.student_id ?? registration.user_id;
 }
 
 function AdminDetail() {
@@ -206,20 +134,112 @@ function AdminDetail() {
   const navigate = useNavigate();
 
   const activePage = page || "siswa";
+  const currentUser = getUser();
 
-  const [schedules, setSchedules] = useState(initialSchedules);
-  const [attendance, setAttendance] = useState(initialAttendance);
+  const [students, setStudents] = useState([]);
+  const [registrations, setRegistrations] = useState([]);
+  const [schedules, setSchedules] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [attendance, setAttendance] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const [showScheduleForm, setShowScheduleForm] = useState(false);
   const [editingScheduleId, setEditingScheduleId] = useState(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   const [scheduleForm, setScheduleForm] = useState({
-    student: "",
-    date: "",
-    time: "",
-    instructor: "",
-    location: "",
+    registration_id: "",
+    schedule_date: "",
+    start_time: "",
+    end_time: "",
+    title: "",
+    notes: "",
   });
+
+  const loadData = async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const results = await Promise.allSettled([
+        apiRequest("/registrations?status=diterima&limit=100"),
+        apiRequest("/schedules"),
+        apiRequest("/payments"),
+        apiRequest("/attendance"),
+      ]);
+
+      const registrationResult = results[0];
+      const scheduleResult = results[1];
+      const paymentResult = results[2];
+      const attendanceResult = results[3];
+
+      if (registrationResult.status === "fulfilled") {
+        const registrationData = getArray(registrationResult.value);
+        setRegistrations(registrationData);
+        setStudents(registrationData);
+      } else {
+        setRegistrations([]);
+        setStudents([]);
+      }
+
+      if (scheduleResult.status === "fulfilled") {
+        setSchedules(getArray(scheduleResult.value));
+      } else {
+        setSchedules([]);
+      }
+
+      if (paymentResult.status === "fulfilled") {
+        setPayments(getArray(paymentResult.value));
+      } else {
+        setPayments([]);
+      }
+
+      if (attendanceResult.status === "fulfilled") {
+        setAttendance(getArray(attendanceResult.value));
+      } else {
+        setAttendance([]);
+      }
+
+      const failedRequests = results
+        .map((result, index) =>
+          result.status === "rejected"
+            ? ["pendaftaran", "jadwal", "pembayaran", "absensi"][index]
+            : null
+        )
+        .filter(Boolean);
+
+      if (failedRequests.length > 0) {
+        setError(
+          `Gagal mengambil data: ${failedRequests.join(", ")}. Periksa koneksi atau endpoint backend.`
+        );
+      }
+    } catch (err) {
+      setError(err.message || "Gagal mengambil data dari server.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const resetScheduleForm = () => {
+    setScheduleForm({
+      registration_id: "",
+      schedule_date: "",
+      start_time: "",
+      end_time: "",
+      title: "",
+      notes: "",
+    });
+
+    setEditingScheduleId(null);
+    setShowScheduleForm(false);
+  };
 
   const handleScheduleChange = (e) => {
     const { name, value } = e.target;
@@ -230,173 +250,193 @@ function AdminDetail() {
     }));
   };
 
-  const resetScheduleForm = () => {
-    setScheduleForm({
-      student: "",
-      date: "",
-      time: "",
-      instructor: "",
-      location: "",
-    });
-
-    setEditingScheduleId(null);
-    setShowScheduleForm(false);
-  };
-
-  const handleScheduleSubmit = (e) => {
+  const handleScheduleSubmit = async (e) => {
     e.preventDefault();
 
-    const newSchedule = {
-      id: editingScheduleId || Date.now(),
-      ...scheduleForm,
-      day: getDayName(scheduleForm.date),
-    };
+    setError("");
+    setSuccess("");
 
-    if (editingScheduleId) {
-      setSchedules((prev) =>
-        prev.map((item) =>
-          item.id === editingScheduleId ? newSchedule : item
-        )
-      );
-    } else {
-      setSchedules((prev) => [...prev, newSchedule]);
+    const registration = registrations.find(
+      (item) =>
+        String(getRegistrationId(item)) ===
+        String(scheduleForm.registration_id)
+    );
+
+    if (!registration) {
+      setError("Pilih pendaftaran siswa yang valid.");
+      return;
     }
 
-    resetScheduleForm();
+    const instructorId = currentUser.id;
+    const branchId = registration.branch_id;
+
+    if (!instructorId) {
+      setError("ID admin tidak ditemukan. Silakan login ulang.");
+      return;
+    }
+
+    if (!branchId) {
+      setError("ID cabang pada data pendaftaran tidak ditemukan.");
+      return;
+    }
+
+    const payload = {
+      registration_id: Number(scheduleForm.registration_id),
+      instructor_id: Number(instructorId),
+      branch_id: Number(branchId),
+      schedule_date: scheduleForm.schedule_date,
+      start_time: scheduleForm.start_time,
+      end_time: scheduleForm.end_time,
+      title: scheduleForm.title || null,
+      notes: scheduleForm.notes || null,
+    };
+
+    setSavingSchedule(true);
+
+    try {
+      if (editingScheduleId) {
+        const existingSchedule = schedules.find(
+          (item) => item.id === editingScheduleId
+        );
+
+        const updatePayload = {
+          schedule_date: payload.schedule_date,
+          start_time: payload.start_time,
+          end_time: payload.end_time,
+          title: payload.title,
+          notes: payload.notes,
+          instructor_id: payload.instructor_id,
+        };
+
+        await apiRequest(`/schedules/${editingScheduleId}`, {
+          method: "PUT",
+          body: JSON.stringify(updatePayload),
+        });
+
+        setSuccess("Jadwal berhasil diperbarui.");
+      } else {
+        await apiRequest("/schedules", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+
+        setSuccess("Jadwal berhasil ditambahkan.");
+      }
+
+      resetScheduleForm();
+      await loadData();
+    } catch (err) {
+      setError(err.message || "Gagal menyimpan jadwal.");
+    } finally {
+      setSavingSchedule(false);
+    }
   };
 
   const handleEditSchedule = (schedule) => {
     setScheduleForm({
-      student: schedule.student,
-      date: schedule.date,
-      time: schedule.time,
-      instructor: schedule.instructor,
-      location: schedule.location,
+      registration_id: String(schedule.registration_id || ""),
+      schedule_date: String(schedule.schedule_date || "").slice(0, 10),
+      start_time: String(schedule.start_time || "").slice(0, 5),
+      end_time: String(schedule.end_time || "").slice(0, 5),
+      title: schedule.title || "",
+      notes: schedule.notes || "",
     });
 
     setEditingScheduleId(schedule.id);
     setShowScheduleForm(true);
+    setError("");
+    setSuccess("");
 
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleAddAttendance = (schedule) => {
-    const existingAttendance = attendance.find(
-      (item) =>
-        item.student === schedule.student &&
-        item.date === schedule.date &&
-        item.time === schedule.time
-    );
-
-    if (existingAttendance) {
-      navigate("/admin/absensi");
-      return;
-    }
-
-    const newAttendance = {
-      id: Date.now(),
-      date: schedule.date,
-      student: schedule.student,
-      time: schedule.time,
-      status: "Belum Diisi",
-    };
-
-    setAttendance((prev) => [...prev, newAttendance]);
-    navigate("/admin/absensi");
+    navigate("/admin/absensi", {
+      state: {
+        scheduleId: schedule.id,
+        scheduleDate: schedule.schedule_date,
+      },
+    });
   };
 
-  const handleAttendanceChange = (attendanceId, newStatus) => {
-    setAttendance((prev) =>
-      prev.map((item) =>
-        item.id === attendanceId
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
-  };
+  const totalVerified = payments
+    .filter((payment) => payment.verification_status === "terverifikasi")
+    .reduce((total, payment) => total + Number(payment.amount || 0), 0);
+
+  const totalPresent = attendance.filter(
+    (item) => item.status === "hadir"
+  ).length;
+
+  const attendanceRate =
+    attendance.length > 0
+      ? Math.round((totalPresent / attendance.length) * 100)
+      : 0;
 
   const renderContent = () => {
+    if (loading) {
+      return <p className="sd-empty">Memuat data dari server...</p>;
+    }
+
     switch (activePage) {
       case "siswa":
         return (
           <section className="sd-panel">
             <div className="sd-panel__heading">
-              <h2>Daftar Siswa Aktif</h2>
-              <p>Total {students.length} siswa terdaftar di cabang Anda</p>
+              <h2>Daftar Siswa</h2>
+              <p>
+                Total {students.length} pendaftaran yang telah diterima
+              </p>
             </div>
 
-            <div className="sd-table-wrap">
-              <table className="sd-table">
-                <thead>
-                  <tr>
-                    <th>Nama Siswa</th>
-                    <th>Paket</th>
-                    <th>Cabang</th>
-                    <th>Progress</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {students.map((s) => (
-                    <tr key={s.id}>
-                      <td>{s.name}</td>
-                      <td>{s.package}</td>
-                      <td>{s.branch}</td>
-                      <td>
-                        <div
-                          className="sd-progress"
-                          style={{ margin: 0, width: "100px" }}
-                        >
-                          <div
-                            className="sd-progress__track"
-                            style={{ height: "6px" }}
-                          >
-                            <div
-                              className="sd-progress__fill"
-                              style={{ width: `${s.progress}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <span
-                          style={{
-                            fontSize: "11px",
-                            color: "#888888",
-                          }}
-                        >
-                          {s.progress}%
-                        </span>
-                      </td>
-
-                      <td>
-                        <span
-                          className={`sd-badge ${
-                            s.status === "Selesai"
-                              ? "sd-badge--success"
-                              : "sd-badge--warning"
-                          }`}
-                        >
-                          {s.status}
-                        </span>
-                      </td>
-
-                      <td>
-                        <button
-                          type="button"
-                          className="sd-btn-icon"
-                          aria-label={`Detail ${s.name}`}
-                          title={`Detail ${s.name}`}
-                        >
-                          <Eye size={16} />
-                        </button>
-                      </td>
+            {students.length === 0 ? (
+              <p className="sd-empty">Belum ada data pendaftaran siswa.</p>
+            ) : (
+              <div className="sd-table-wrap">
+                <table className="sd-table">
+                  <thead>
+                    <tr>
+                      <th>Nama Siswa</th>
+                      <th>Paket</th>
+                      <th>Cabang</th>
+                      <th>Status Pendaftaran</th>
+                      <th>Aksi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+
+                  <tbody>
+                    {students.map((student) => (
+                      <tr key={getRegistrationId(student)}>
+                        <td>{getStudentName(student)}</td>
+                        <td>
+                          {student.package_name ||
+                            student.package ||
+                            "-"}
+                        </td>
+                        <td>{student.branch_name || "-"}</td>
+                        <td>
+                          <span className="sd-badge sd-badge--success">
+                            {student.status || "diterima"}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="sd-btn-icon"
+                            title="Lihat detail pendaftaran"
+                            aria-label="Lihat detail pendaftaran"
+                            onClick={() =>
+                              navigate("/dashboard-admin")
+                            }
+                          >
+                            <Eye size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         );
 
@@ -404,8 +444,8 @@ function AdminDetail() {
         return (
           <section className="sd-panel">
             <div className="sd-panel__heading">
-              <h2>Jadwal Mengajar Mendatang</h2>
-              <p>Daftar jadwal latihan yang akan Anda ajar</p>
+              <h2>Jadwal Mengajar</h2>
+              <p>Daftar jadwal latihan siswa</p>
             </div>
 
             <div className="sd-schedule-toolbar">
@@ -418,11 +458,17 @@ function AdminDetail() {
                   if (showScheduleForm) {
                     resetScheduleForm();
                   } else {
+                    setError("");
+                    setSuccess("");
                     setShowScheduleForm(true);
                   }
                 }}
               >
-                {showScheduleForm ? <X size={17} /> : <FolderPlus size={17} />}
+                {showScheduleForm ? (
+                  <X size={17} />
+                ) : (
+                  <FolderPlus size={17} />
+                )}
                 {showScheduleForm ? "Tutup Form" : "Tambah Jadwal"}
               </button>
             </div>
@@ -439,75 +485,100 @@ function AdminDetail() {
                 </h3>
 
                 <div className="sd-schedule-form__grid">
-                  <div className="sd-form-field">
-                    <label htmlFor="scheduleStudent">Nama Siswa</label>
+                  <div className="sd-form-field sd-form-field--full">
+                    <label htmlFor="scheduleRegistration">
+                      Siswa dan Pendaftaran
+                    </label>
+
                     <select
-                      id="scheduleStudent"
-                      name="student"
-                      value={scheduleForm.student}
+                      id="scheduleRegistration"
+                      name="registration_id"
+                      value={scheduleForm.registration_id}
                       onChange={handleScheduleChange}
                       required
+                      disabled={Boolean(editingScheduleId)}
                     >
                       <option value="">Pilih siswa</option>
 
-                      {students.map((student) => (
-                        <option key={student.id} value={student.name}>
-                          {student.name}
+                      {registrations.map((registration) => (
+                        <option
+                          key={getRegistrationId(registration)}
+                          value={getRegistrationId(registration)}
+                        >
+                          {getStudentName(registration)} -{" "}
+                          {registration.package_name ||
+                            registration.package ||
+                            "Paket"}
                         </option>
                       ))}
                     </select>
                   </div>
 
                   <div className="sd-form-field">
-                    <label htmlFor="scheduleDate">Tanggal Latihan</label>
+                    <label htmlFor="scheduleDate">
+                      Tanggal Latihan
+                    </label>
                     <input
                       id="scheduleDate"
                       type="date"
-                      name="date"
-                      value={scheduleForm.date}
+                      name="schedule_date"
+                      value={scheduleForm.schedule_date}
                       onChange={handleScheduleChange}
                       required
                     />
                   </div>
 
                   <div className="sd-form-field">
-                    <label htmlFor="scheduleTime">Waktu Latihan</label>
-                    <input
-                      id="scheduleTime"
-                      type="text"
-                      name="time"
-                      placeholder="Contoh: 09.00 - 10.00"
-                      value={scheduleForm.time}
-                      onChange={handleScheduleChange}
-                      required
-                    />
-                  </div>
-
-                  <div className="sd-form-field">
-                    <label htmlFor="scheduleInstructor">
-                      Nama Instruktur
+                    <label htmlFor="scheduleTitle">
+                      Judul Jadwal
                     </label>
                     <input
-                      id="scheduleInstructor"
+                      id="scheduleTitle"
                       type="text"
-                      name="instructor"
-                      placeholder="Nama instruktur"
-                      value={scheduleForm.instructor}
+                      name="title"
+                      placeholder="Contoh: Latihan dasar"
+                      value={scheduleForm.title}
+                      onChange={handleScheduleChange}
+                    />
+                  </div>
+
+                  <div className="sd-form-field">
+                    <label htmlFor="scheduleStart">
+                      Waktu Mulai
+                    </label>
+                    <input
+                      id="scheduleStart"
+                      type="time"
+                      name="start_time"
+                      value={scheduleForm.start_time}
+                      onChange={handleScheduleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="sd-form-field">
+                    <label htmlFor="scheduleEnd">
+                      Waktu Selesai
+                    </label>
+                    <input
+                      id="scheduleEnd"
+                      type="time"
+                      name="end_time"
+                      value={scheduleForm.end_time}
                       onChange={handleScheduleChange}
                       required
                     />
                   </div>
 
                   <div className="sd-form-field sd-form-field--full">
-                    <label htmlFor="scheduleLocation">Lokasi Latihan</label>
+                    <label htmlFor="scheduleNotes">Catatan</label>
                     <input
-                      id="scheduleLocation"
+                      id="scheduleNotes"
                       type="text"
-                      name="location"
-                      placeholder="Lokasi latihan"
-                      value={scheduleForm.location}
+                      name="notes"
+                      placeholder="Catatan tambahan (opsional)"
+                      value={scheduleForm.notes}
                       onChange={handleScheduleChange}
-                      required
                     />
                   </div>
                 </div>
@@ -517,6 +588,7 @@ function AdminDetail() {
                     type="button"
                     className="sd-schedule-cancel-btn"
                     onClick={resetScheduleForm}
+                    disabled={savingSchedule}
                   >
                     Batal
                   </button>
@@ -524,11 +596,14 @@ function AdminDetail() {
                   <button
                     type="submit"
                     className="sd-schedule-save-btn"
+                    disabled={savingSchedule}
                   >
                     <Save size={16} />
-                    {editingScheduleId
-                      ? "Simpan Perubahan"
-                      : "Simpan Jadwal"}
+                    {savingSchedule
+                      ? "Menyimpan..."
+                      : editingScheduleId
+                        ? "Simpan Perubahan"
+                        : "Simpan Jadwal"}
                   </button>
                 </div>
               </form>
@@ -545,24 +620,32 @@ function AdminDetail() {
 
                   <div className="sd-schedule-card__content">
                     <h3>
-                      {item.day}, {formatDate(item.date)}
+                      {getDayName(item.schedule_date)},{" "}
+                      {formatDate(item.schedule_date)}
                     </h3>
 
                     <p>
-                      <Clock size={15} /> {item.time}
+                      <Clock size={15} />
+                      {formatTime(item.start_time)} -{" "}
+                      {formatTime(item.end_time)}
                     </p>
 
                     <p>
-                      <Users size={15} /> {item.student}
+                      <Users size={15} />
+                      {item.student_name || "-"}
                     </p>
 
                     <p>
-                      <UserRound size={15} /> {item.instructor}
+                      <UserRound size={15} />
+                      {item.instructor_name || "-"}
                     </p>
 
                     <p>
-                      <MapPin size={15} /> {item.location}
+                      <MapPin size={15} />
+                      {item.branch_name || "-"}
                     </p>
+
+                    {item.title && <p>{item.title}</p>}
                   </div>
 
                   <div className="sd-schedule-card__actions">
@@ -582,7 +665,7 @@ function AdminDetail() {
                       onClick={() => handleAddAttendance(item)}
                     >
                       <ClipboardCheck size={15} />
-                      Isi Presensi
+                      Lihat Presensi
                     </button>
                   </div>
                 </div>
@@ -595,8 +678,8 @@ function AdminDetail() {
         return (
           <section className="sd-panel">
             <div className="sd-panel__heading">
-              <h2>Transaksi Pembayaran Terbaru</h2>
-              <p>Riwayat pembayaran siswa di cabang Anda</p>
+              <h2>Transaksi Pembayaran</h2>
+              <p>Riwayat pembayaran siswa dari database</p>
             </div>
 
             <div className="sd-summary-grid">
@@ -606,71 +689,69 @@ function AdminDetail() {
               </div>
 
               <div className="sd-summary-card">
-                <span>Total Pendapatan</span>
+                <span>Total Pendapatan Terverifikasi</span>
                 <strong style={{ color: "var(--sd-green)" }}>
-                  Rp2.450.000
+                  {formatCurrency(totalVerified)}
                 </strong>
               </div>
             </div>
 
-            <div className="sd-table-wrap">
-              <table className="sd-table">
-                <thead>
-                  <tr>
-                    <th>Tanggal</th>
-                    <th>Siswa</th>
-                    <th>Deskripsi</th>
-                    <th>Jumlah</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {payments.map((p, i) => (
-                    <tr key={i}>
-                      <td>{p.date}</td>
-                      <td>{p.student}</td>
-                      <td>{p.desc}</td>
-                      <td>{p.amount}</td>
-                      <td>
-                        <span
-                          className={`sd-badge ${
-                            p.status === "Lunas"
-                              ? "sd-badge--success"
-                              : "sd-badge--warning"
-                          }`}
-                        >
-                          {p.status}
-                        </span>
-                      </td>
+            {payments.length === 0 ? (
+              <p className="sd-empty">Belum ada transaksi pembayaran.</p>
+            ) : (
+              <div className="sd-table-wrap">
+                <table className="sd-table">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Siswa</th>
+                      <th>Paket</th>
+                      <th>Metode</th>
+                      <th>Jumlah</th>
+                      <th>Status Verifikasi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+
+                  <tbody>
+                    {payments.map((payment) => (
+                      <tr key={payment.id}>
+                        <td>{formatDate(payment.paid_at)}</td>
+                        <td>{payment.student_name || "-"}</td>
+                        <td>{payment.package_name || "-"}</td>
+                        <td>{payment.payment_type || "-"}</td>
+                        <td>{formatCurrency(payment.amount)}</td>
+                        <td>
+                          <span
+                            className={`sd-badge ${
+                              payment.verification_status ===
+                              "terverifikasi"
+                                ? "sd-badge--success"
+                                : "sd-badge--warning"
+                            }`}
+                          >
+                            {payment.verification_status || "pending"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         );
 
-      case "absensi": {
-        const totalPresent = attendance.filter(
-          (item) => item.status === "Hadir"
-        ).length;
-
-        const attendanceRate =
-          attendance.length > 0
-            ? Math.round((totalPresent / attendance.length) * 100)
-            : 0;
-
+      case "absensi":
         return (
           <section className="sd-panel">
             <div className="sd-panel__heading">
               <h2>Rekap Absensi Siswa</h2>
-              <p>Catatan kehadiran pada jadwal yang Anda ajar</p>
+              <p>Catatan kehadiran dari database</p>
             </div>
 
             <div className="sd-summary-grid">
               <div className="sd-summary-card">
-                <span>Total Pertemuan</span>
+                <span>Total Catatan Absensi</span>
                 <strong>{attendance.length}</strong>
               </div>
 
@@ -691,32 +772,31 @@ function AdminDetail() {
                     <tr>
                       <th>Tanggal</th>
                       <th>Siswa</th>
-                      <th>Waktu</th>
+                      <th>Jadwal</th>
+                      <th>Instruktur</th>
                       <th>Status Kehadiran</th>
                     </tr>
                   </thead>
 
                   <tbody>
-                    {attendance.map((a) => (
-                      <tr key={a.id}>
-                        <td>{formatDate(a.date)}</td>
-                        <td>{a.student}</td>
-                        <td>{a.time}</td>
+                    {attendance.map((item) => (
+                      <tr key={item.id}>
+                        <td>{formatDate(item.schedule_date)}</td>
+                        <td>{item.student_name || "-"}</td>
+                        <td>{item.schedule_title || "-"}</td>
+                        <td>{item.instructor_name || "-"}</td>
                         <td>
-                          <select
-                            className="sd-attendance-select"
-                            value={a.status}
-                            onChange={(e) =>
-                              handleAttendanceChange(a.id, e.target.value)
-                            }
-                            aria-label={`Status kehadiran ${a.student}`}
+                          <span
+                            className={`sd-badge ${
+                              item.status === "hadir"
+                                ? "sd-badge--success"
+                                : "sd-badge--warning"
+                            }`}
                           >
-                            {attendanceOptions.map((option) => (
-                              <option key={option} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                          </select>
+                            {attendanceLabels[item.status] ||
+                              item.status ||
+                              "-"}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -726,14 +806,13 @@ function AdminDetail() {
             )}
           </section>
         );
-      }
 
       case "profil":
         return (
           <section className="sd-panel">
             <div className="sd-panel__heading">
               <h2>Informasi Akun Admin</h2>
-              <p>Data profil Anda sebagai admin NAILAH JAYA</p>
+              <p>Informasi akun yang sedang login</p>
             </div>
 
             <div className="sd-profile">
@@ -745,14 +824,12 @@ function AdminDetail() {
                   fontSize: "22px",
                 }}
               >
-                {adminProfile.name.charAt(0)}
+                {(currentUser.name || "A").charAt(0).toUpperCase()}
               </div>
 
               <div>
-                <h3>{adminProfile.name}</h3>
-                <span>
-                  {adminProfile.role} · {adminProfile.branch}
-                </span>
+                <h3>{currentUser.name || "Nama tidak tersedia"}</h3>
+                <span>{currentUser.role || "Admin"}</span>
               </div>
             </div>
 
@@ -760,28 +837,31 @@ function AdminDetail() {
               <div className="sd-info">
                 <p>Email</p>
                 <strong>
-                  <Mail size={15} /> {adminProfile.email}
+                  <Mail size={15} />
+                  {currentUser.email || "-"}
                 </strong>
               </div>
 
               <div className="sd-info">
                 <p>Nomor Telepon</p>
                 <strong>
-                  <Phone size={15} /> {adminProfile.phone}
+                  {currentUser.phone || currentUser.phone_number || "-"}
                 </strong>
               </div>
 
               <div className="sd-info">
                 <p>Cabang</p>
                 <strong>
-                  <MapPin size={15} /> {adminProfile.branch}
+                  <MapPin size={15} />
+                  {currentUser.branch_name || "-"}
                 </strong>
               </div>
 
               <div className="sd-info">
                 <p>Status Akun</p>
                 <strong>
-                  <CheckCircle size={15} /> Terverifikasi
+                  <CheckCircle size={15} />
+                  Akun login
                 </strong>
               </div>
             </div>
@@ -791,6 +871,12 @@ function AdminDetail() {
       default:
         return <p className="sd-empty">Halaman tidak ditemukan.</p>;
     }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/login");
   };
 
   return (
@@ -822,10 +908,14 @@ function AdminDetail() {
           })}
         </nav>
 
-        <Link to="/" className="sd-sidebar__logout">
+        <button
+          type="button"
+          className="sd-sidebar__logout"
+          onClick={handleLogout}
+        >
           <LogOut size={19} />
           <span>Logout</span>
-        </Link>
+        </button>
       </aside>
 
       <main className="sd-main">
@@ -841,18 +931,53 @@ function AdminDetail() {
             <button
               type="button"
               className="sd-topbar__bell"
-              aria-label="Notifikasi"
+              aria-label="Muat ulang data"
+              title="Muat ulang data"
+              onClick={loadData}
             >
-              <Bell size={20} />
+              <RefreshCw size={18} />
             </button>
 
-            <div className="sd-topbar__initial">A</div>
+            <div className="sd-topbar__initial">
+              {(currentUser.name || "A").charAt(0).toUpperCase()}
+            </div>
           </div>
         </header>
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              padding: "12px 16px",
+              marginBottom: "16px",
+              borderRadius: "8px",
+              background: "#fff0f0",
+              color: "#b42318",
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div
+            role="status"
+            style={{
+              padding: "12px 16px",
+              marginBottom: "16px",
+              borderRadius: "8px",
+              background: "#ecfdf3",
+              color: "#027a48",
+            }}
+          >
+            {success}
+          </div>
+        )}
 
         {renderContent()}
 
         <button
+          type="button"
           onClick={() => navigate(-1)}
           className="sd-back"
           style={{

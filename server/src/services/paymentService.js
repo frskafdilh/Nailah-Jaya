@@ -157,8 +157,6 @@ export async function createPayment(registrationId, data, studentId) {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Mengunci pendaftaran agar tidak ada transaksi
-    // pembayaran ganda secara bersamaan.
     const regResult = await client.query(
       `SELECT
          r.id,
@@ -227,8 +225,6 @@ export async function createPayment(registrationId, data, studentId) {
       throw e;
     }
 
-    // Menghitung pembayaran yang sudah diverifikasi
-    // sekaligus memeriksa transaksi yang masih pending.
     const existingPayments = await client.query(
       `SELECT
          COALESCE(
@@ -253,7 +249,6 @@ export async function createPayment(registrationId, data, studentId) {
       existingPayments.rows[0].pending_count
     );
 
-    // Siswa harus menunggu verifikasi transaksi sebelumnya.
     if (pendingCount > 0) {
       const e = new Error(
         "Masih ada pembayaran yang menunggu verifikasi Admin"
@@ -278,7 +273,6 @@ export async function createPayment(registrationId, data, studentId) {
       throw e;
     }
 
-    // Menentukan jenis transaksi.
     let paymentStatus;
 
     if (totalVerified > 0) {
@@ -345,8 +339,6 @@ export async function verifyPayment(
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Mengunci pendaftaran terkait agar dua transaksi
-    // tidak diverifikasi bersamaan hingga melebihi harga paket.
     const paymentResult = await client.query(
       `SELECT
          p.id,
@@ -403,15 +395,15 @@ export async function verifyPayment(
     const result = await client.query(
       `UPDATE payments
        SET
-         verification_status = $1,
+         verification_status = $1::varchar,
          verified_at = CASE
-           WHEN $1 = 'terverifikasi' THEN NOW()
+           WHEN $1::varchar = 'terverifikasi' THEN NOW()
            ELSE NULL
          END,
          verified_by = $2,
          notes = CASE
-           WHEN $3 IS NULL OR BTRIM($3) = '' THEN notes
-           ELSE CONCAT_WS(E'\\n', NULLIF(notes, ''), $3)
+           WHEN $3::text IS NULL OR BTRIM($3::text) = '' THEN notes
+           ELSE CONCAT_WS(E'\\n', NULLIF(notes, ''), $3::text)
          END
        WHERE id = $4
          AND verification_status = 'pending'
