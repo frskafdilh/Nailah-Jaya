@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   Eye,
   EyeOff,
@@ -9,14 +9,15 @@ import {
 } from "lucide-react";
 
 function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [role, setRole] = useState("siswa");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const navigate = useNavigate();
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -43,7 +44,6 @@ function Login() {
       });
 
       const responseText = await response.text();
-
       let result;
 
       try {
@@ -124,6 +124,7 @@ function Login() {
         <form onSubmit={handleLogin} className="login-form">
           <div className="login-input-group">
             <Mail className="login-input-icon" size={20} />
+
             <input
               id="email"
               type="email"
@@ -173,7 +174,9 @@ function Login() {
         {role === "siswa" && (
           <p className="login-register">
             Belum punya akun?{" "}
-            <Link to="/register">Daftar sekarang</Link>
+            <Link to="/register-account" state={location.state}>
+              Daftar sekarang
+            </Link>
           </p>
         )}
 

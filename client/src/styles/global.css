@@ -370,3 +370,8 @@ body,
   display: none !important;
   pointer-events: none;
 }
+
+.login-button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
