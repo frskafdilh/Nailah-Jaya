@@ -1,9 +1,4 @@
-import {
-  Building2,
-  Gauge,
-  ShieldCheck,
-  ClipboardCheck,
-} from "lucide-react";
+import { Building2, Gauge, ShieldCheck, ClipboardCheck, } from "lucide-react";
 
 function Tentang() {
   const values = [
