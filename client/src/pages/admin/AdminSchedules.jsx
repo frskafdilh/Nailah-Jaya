@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays, Clock, Users, Plus, Search, Eye, X,
@@ -9,7 +8,6 @@ import { apiRequest } from "../../services/api";
 const initialForm = {
   title: "",
   registration_id: "",
-  instructor_id: "",
   schedule_date: "",
   start_time: "",
   end_time: "",
@@ -82,7 +80,6 @@ function AdminSchedules() {
     return schedules.filter((item) => {
       const matchesSearch = [
         item.student_name,
-        item.instructor_name,
         item.package_name,
         item.branch_name,
         item.title,
@@ -115,13 +112,12 @@ function AdminSchedules() {
     setForm({
       title: item.title || "",
       registration_id: String(item.registration_id || ""),
-      instructor_id: String(item.instructor_id || ""),
       schedule_date: item.schedule_date || "",
       start_time: item.start_time || "",
       end_time: item.end_time || "",
       notes: item.notes || "",
     });
-    setSelectedSchedule(null);
+    setSelectedSchedule(item);
     setError("");
     setNotice("");
     setShowForm(true);
@@ -131,6 +127,7 @@ function AdminSchedules() {
     setShowForm(false);
     setEditingId(null);
     setForm(initialForm);
+    setSelectedSchedule(null);
     setError("");
   };
 
@@ -156,7 +153,6 @@ function AdminSchedules() {
 
     const payload = {
       title: form.title.trim(),
-      instructor_id: Number(form.instructor_id),
       schedule_date: form.schedule_date,
       start_time: form.start_time,
       end_time: form.end_time,
@@ -239,7 +235,7 @@ function AdminSchedules() {
       <div style={pageHeaderStyle}>
         <div>
           <h1>Pengelolaan Jadwal Kursus</h1>
-          <p>Atur jadwal latihan siswa dan instruktur NAILAH JAYA.</p>
+          <p>Atur jadwal latihan siswa NAILAH JAYA.</p>
         </div>
 
         <button type="button" onClick={loadData} style={secondaryButtonStyle}>
@@ -315,16 +311,6 @@ function AdminSchedules() {
             )}
 
             <input
-              type="number"
-              min="1"
-              placeholder="ID pengguna admin (instruktur)"
-              value={form.instructor_id}
-              onChange={(e) => setForm({ ...form, instructor_id: e.target.value })}
-              style={inputStyle}
-              required
-            />
-
-            <input
               type="date"
               min={getTodayDate()}
               value={form.schedule_date}
@@ -379,7 +365,7 @@ function AdminSchedules() {
           <div style={searchWrapperStyle}>
             <Search size={18} color="#777" />
             <input
-              placeholder="Cari siswa, instruktur, paket..."
+              placeholder="Cari siswa atau paket..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={searchInputStyle}
@@ -398,14 +384,14 @@ function AdminSchedules() {
           <table style={tableStyle}>
             <thead>
               <tr>
-                {["Siswa", "Instruktur", "Tanggal", "Jam", "Paket", "Status", "Aksi"].map((heading) => (
+                {["Siswa", "Tanggal", "Jam", "Paket", "Status", "Aksi"].map((heading) => (
                   <th key={heading} style={headerCellStyle}>{heading}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="7" style={emptyCellStyle}>Memuat data jadwal...</td></tr>
+                <tr><td colSpan="6" style={emptyCellStyle}>Memuat data jadwal...</td></tr>
               ) : filteredSchedules.map((item) => (
                 <tr key={item.id}>
                   <td style={cellStyle}>
@@ -413,7 +399,6 @@ function AdminSchedules() {
                       {item.student_name || "-"}
                     </button>
                   </td>
-                  <td style={cellStyle}>{item.instructor_name || `ID ${item.instructor_id}`}</td>
                   <td style={cellStyle}>{formatDate(item.schedule_date)}</td>
                   <td style={cellStyle}>{item.start_time} - {item.end_time}</td>
                   <td style={cellStyle}>{item.package_name || "-"}</td>
@@ -444,14 +429,14 @@ function AdminSchedules() {
               ))}
 
               {!loading && filteredSchedules.length === 0 && (
-                <tr><td colSpan="7" style={emptyCellStyle}>Jadwal tidak ditemukan.</td></tr>
+                <tr><td colSpan="6" style={emptyCellStyle}>Jadwal tidak ditemukan.</td></tr>
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {selectedSchedule && (
+      {selectedSchedule && !showForm && (
         <div style={overlayStyle} onClick={() => setSelectedSchedule(null)}>
           <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
             <div style={modalHeaderStyle}>
@@ -467,7 +452,7 @@ function AdminSchedules() {
             <div style={detailListStyle}>
               <DetailItem label="Judul" value={selectedSchedule.title || "-"} />
               <DetailItem label="Nama Siswa" value={selectedSchedule.student_name || "-"} />
-              <DetailItem label="Instruktur" value={selectedSchedule.instructor_name || `ID ${selectedSchedule.instructor_id}`} />
+              <DetailItem label="Instruktur" value={selectedSchedule.instructor_name || "-"} />
               <DetailItem label="Paket" value={selectedSchedule.package_name || "-"} />
               <DetailItem label="Cabang" value={selectedSchedule.branch_name || "-"} />
               <DetailItem label="Tanggal" value={formatDate(selectedSchedule.schedule_date)} />
@@ -560,7 +545,7 @@ const filterToolbarStyle = { display: "flex", gap: 12, flexWrap: "wrap", marginB
 const searchWrapperStyle = { flex: 1, minWidth: 200, display: "flex", alignItems: "center", gap: 10, border: "1px solid #ddd", borderRadius: 8, padding: "0 10px" };
 const searchInputStyle = { width: "100%", padding: "10px 0", border: 0, outline: "none" };
 const selectStyle = { padding: "9px 10px", border: "1px solid #ddd", borderRadius: 8, background: "white" };
-const tableStyle = { width: "100%", minWidth: 1050, borderCollapse: "collapse" };
+const tableStyle = { width: "100%", minWidth: 900, borderCollapse: "collapse" };
 const headerCellStyle = { padding: 13, textAlign: "left", background: "#f5f6fa", color: "#555" };
 const cellStyle = { padding: 13, borderBottom: "1px solid #eee", textAlign: "left" };
 const emptyCellStyle = { ...cellStyle, textAlign: "center", color: "#888" };
