@@ -152,17 +152,20 @@ function AdminSchedules() {
     }
 
     const payload = {
-      title: form.title.trim(),
-      schedule_date: form.schedule_date,
-      start_time: form.start_time,
-      end_time: form.end_time,
-      notes: form.notes.trim(),
-    };
+  title: form.title.trim(),
+  schedule_date: form.schedule_date,
+  start_time: form.start_time,
+  end_time: form.end_time,
+  notes: form.notes.trim(),
+};
 
-    if (!editingId) {
-      payload.registration_id = Number(form.registration_id);
-      payload.branch_id = Number(selectedRegistration.branch_id);
-    }
+if (!editingId) {
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  payload.registration_id = Number(form.registration_id);
+  payload.branch_id = Number(selectedRegistration.branch_id);
+  payload.instructor_id = Number(user.id);
+}
 
     setSaving(true);
 

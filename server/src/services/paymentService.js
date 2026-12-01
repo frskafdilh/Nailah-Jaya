@@ -1,3 +1,4 @@
+
 import pool from "../config/database.js";
 
 export async function getPayments({
@@ -119,8 +120,14 @@ export async function getPaymentSummaryForRegistration(registrationId) {
   const packagePrice = Number(reg.package_price);
 
   const totalVerified = payments
-    .filter((p) => p.verification_status === "terverifikasi")
-    .reduce((sum, p) => sum + Number(p.amount), 0);
+    .filter(
+      (payment) =>
+        payment.verification_status === "terverifikasi"
+    )
+    .reduce(
+      (total, payment) => total + Number(payment.amount),
+      0
+    );
 
   let paymentStatus = "belum_bayar";
 
@@ -143,101 +150,186 @@ export async function getPaymentSummaryForRegistration(registrationId) {
 export async function createPayment(registrationId, data, studentId) {
   const { amount, payment_type, notes } = data;
 
-  const regResult = await pool.query(
-    `SELECT
-       r.id,
-       r.status,
-       r.student_id,
-       p.price AS package_price
-     FROM registrations r
-     JOIN packages p ON r.package_id = p.id
-     WHERE r.id = $1`,
-    [registrationId]
-  );
+  const client = await pool.connect();
+  let transactionStarted = false;
 
-  if (regResult.rows.length === 0) {
-    const e = new Error("Pendaftaran tidak ditemukan");
-    e.status = 404;
-    throw e;
-  }
+  try {
+    await client.query("BEGIN");
+    transactionStarted = true;
 
-  const reg = regResult.rows[0];
-
-  if (reg.student_id !== studentId) {
-    const e = new Error("Anda tidak memiliki akses ke pendaftaran ini");
-    e.status = 403;
-    throw e;
-  }
-
-  if (reg.status !== "diterima") {
-    const e = new Error(
-      "Pembayaran hanya bisa dilakukan untuk pendaftaran yang sudah diterima"
+    // Mengunci pendaftaran agar tidak ada transaksi
+    // pembayaran ganda secara bersamaan.
+    const regResult = await client.query(
+      `SELECT
+         r.id,
+         r.status,
+         r.student_id,
+         pkg.price AS package_price
+       FROM registrations r
+       JOIN packages pkg ON r.package_id = pkg.id
+       WHERE r.id = $1
+       FOR UPDATE OF r`,
+      [registrationId]
     );
-    e.status = 400;
-    throw e;
-  }
 
-  const existingPayments = await pool.query(
-    `SELECT COALESCE(SUM(amount), 0) AS total
-     FROM payments
-     WHERE registration_id = $1
-       AND verification_status = 'terverifikasi'`,
-    [registrationId]
-  );
+    if (regResult.rows.length === 0) {
+      const e = new Error("Pendaftaran tidak ditemukan");
+      e.status = 404;
+      throw e;
+    }
 
-  const totalVerified = Number(existingPayments.rows[0].total);
-  const packagePrice = Number(reg.package_price);
+    const reg = regResult.rows[0];
 
-  const remaining = packagePrice - totalVerified;
+    if (Number(reg.student_id) !== Number(studentId)) {
+      const e = new Error(
+        "Anda tidak memiliki akses ke pendaftaran ini"
+      );
+      e.status = 403;
+      throw e;
+    }
 
-  if (remaining <= 0) {
-    const e = new Error("Pendaftaran ini sudah lunas");
-    e.status = 400;
-    throw e;
-  }
+    if (reg.status !== "diterima") {
+      const e = new Error(
+        "Pembayaran hanya bisa dilakukan untuk pendaftaran yang sudah diterima"
+      );
+      e.status = 400;
+      throw e;
+    }
 
-  if (Number(amount) > remaining) {
-    const e = new Error(
-      `Jumlah pembayaran melebihi sisa tagihan (Rp ${remaining})`
+    const paymentAmount = Number(amount);
+    const packagePrice = Number(reg.package_price);
+
+    if (
+      !Number.isFinite(paymentAmount) ||
+      paymentAmount <= 0
+    ) {
+      const e = new Error(
+        "Jumlah pembayaran harus lebih dari 0"
+      );
+      e.status = 400;
+      throw e;
+    }
+
+    if (
+      !Number.isFinite(packagePrice) ||
+      packagePrice <= 0
+    ) {
+      const e = new Error("Harga paket tidak valid");
+      e.status = 400;
+      throw e;
+    }
+
+    if (!["transfer", "tunai"].includes(payment_type)) {
+      const e = new Error(
+        "Metode pembayaran harus transfer atau tunai"
+      );
+      e.status = 400;
+      throw e;
+    }
+
+    // Menghitung pembayaran yang sudah diverifikasi
+    // sekaligus memeriksa transaksi yang masih pending.
+    const existingPayments = await client.query(
+      `SELECT
+         COALESCE(
+           SUM(amount) FILTER (
+             WHERE verification_status = 'terverifikasi'
+           ),
+           0
+         ) AS total_verified,
+         COUNT(*) FILTER (
+           WHERE verification_status = 'pending'
+         ) AS pending_count
+       FROM payments
+       WHERE registration_id = $1`,
+      [registrationId]
     );
-    e.status = 400;
-    throw e;
+
+    const totalVerified = Number(
+      existingPayments.rows[0].total_verified
+    );
+
+    const pendingCount = Number(
+      existingPayments.rows[0].pending_count
+    );
+
+    // Siswa harus menunggu verifikasi transaksi sebelumnya.
+    if (pendingCount > 0) {
+      const e = new Error(
+        "Masih ada pembayaran yang menunggu verifikasi Admin"
+      );
+      e.status = 400;
+      throw e;
+    }
+
+    const remaining = packagePrice - totalVerified;
+
+    if (remaining <= 0) {
+      const e = new Error("Tagihan sudah lunas");
+      e.status = 400;
+      throw e;
+    }
+
+    if (paymentAmount > remaining) {
+      const e = new Error(
+        `Jumlah pembayaran melebihi sisa tagihan (Rp ${remaining})`
+      );
+      e.status = 400;
+      throw e;
+    }
+
+    // Menentukan jenis transaksi.
+    let paymentStatus;
+
+    if (totalVerified > 0) {
+      paymentStatus = "pelunasan";
+    } else if (paymentAmount >= packagePrice) {
+      paymentStatus = "lunas";
+    } else {
+      paymentStatus = "dp";
+    }
+
+    const result = await client.query(
+      `INSERT INTO payments (
+         registration_id,
+         amount,
+         payment_type,
+         payment_status,
+         notes,
+         verification_status
+       )
+       VALUES ($1, $2, $3, $4, $5, 'pending')
+       RETURNING *`,
+      [
+        registrationId,
+        paymentAmount,
+        payment_type,
+        paymentStatus,
+        notes || null,
+      ]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return result.rows[0];
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query("ROLLBACK");
+    }
+
+    throw error;
+  } finally {
+    client.release();
   }
-
-  let payment_status;
-
-  if (totalVerified + Number(amount) >= packagePrice) {
-    payment_status = "lunas";
-  } else if (totalVerified > 0) {
-    payment_status = "pelunasan";
-  } else {
-    payment_status = "dp";
-  }
-
-  const result = await pool.query(
-    `INSERT INTO payments (
-       registration_id,
-       amount,
-       payment_type,
-       payment_status,
-       notes,
-       verification_status
-     )
-     VALUES ($1, $2, $3, $4, $5, 'pending')
-     RETURNING *`,
-    [
-      registrationId,
-      amount,
-      payment_type || "tunai",
-      payment_status,
-      notes || null,
-    ]
-  );
-
-  return result.rows[0];
 }
 
-export async function verifyPayment(paymentId, action, adminId, notes) {
+export async function verifyPayment(
+  paymentId,
+  action,
+  adminId,
+  notes
+) {
   if (!["terverifikasi", "ditolak"].includes(action)) {
     const e = new Error(
       "Action harus 'terverifikasi' atau 'ditolak'"
@@ -246,23 +338,111 @@ export async function verifyPayment(paymentId, action, adminId, notes) {
     throw e;
   }
 
-  const result = await pool.query(
-    `UPDATE payments
-     SET
-       verification_status = $1,
-       verified_at = NOW(),
-       verified_by = $2,
-       notes = COALESCE($3, notes)
-     WHERE id = $4
-     RETURNING *`,
-    [action, adminId, notes || null, paymentId]
-  );
+  const client = await pool.connect();
+  let transactionStarted = false;
 
-  if (result.rows.length === 0) {
-    const e = new Error("Pembayaran tidak ditemukan");
-    e.status = 404;
-    throw e;
+  try {
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Mengunci pendaftaran terkait agar dua transaksi
+    // tidak diverifikasi bersamaan hingga melebihi harga paket.
+    const paymentResult = await client.query(
+      `SELECT
+         p.id,
+         p.registration_id,
+         p.amount,
+         p.verification_status,
+         pkg.price AS package_price
+       FROM payments p
+       JOIN registrations r ON p.registration_id = r.id
+       JOIN packages pkg ON r.package_id = pkg.id
+       WHERE p.id = $1
+       FOR UPDATE OF r`,
+      [paymentId]
+    );
+
+    if (paymentResult.rows.length === 0) {
+      const e = new Error("Pembayaran tidak ditemukan");
+      e.status = 404;
+      throw e;
+    }
+
+    const payment = paymentResult.rows[0];
+
+    if (payment.verification_status !== "pending") {
+      const e = new Error(
+        "Pembayaran ini sudah diproses dan tidak dapat diverifikasi ulang"
+      );
+      e.status = 409;
+      throw e;
+    }
+
+    if (action === "terverifikasi") {
+      const totalResult = await client.query(
+        `SELECT COALESCE(SUM(amount), 0) AS total
+         FROM payments
+         WHERE registration_id = $1
+           AND verification_status = 'terverifikasi'`,
+        [payment.registration_id]
+      );
+
+      const totalVerified = Number(totalResult.rows[0].total);
+      const packagePrice = Number(payment.package_price);
+      const paymentAmount = Number(payment.amount);
+
+      if (totalVerified + paymentAmount > packagePrice) {
+        const e = new Error(
+          "Pembayaran tidak dapat diverifikasi karena total pembayaran melebihi harga paket"
+        );
+        e.status = 400;
+        throw e;
+      }
+    }
+
+    const result = await client.query(
+      `UPDATE payments
+       SET
+         verification_status = $1,
+         verified_at = CASE
+           WHEN $1 = 'terverifikasi' THEN NOW()
+           ELSE NULL
+         END,
+         verified_by = $2,
+         notes = CASE
+           WHEN $3 IS NULL OR BTRIM($3) = '' THEN notes
+           ELSE CONCAT_WS(E'\\n', NULLIF(notes, ''), $3)
+         END
+       WHERE id = $4
+         AND verification_status = 'pending'
+       RETURNING *`,
+      [
+        action,
+        adminId,
+        notes || null,
+        paymentId,
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      const e = new Error(
+        "Pembayaran sudah diproses oleh Admin lain"
+      );
+      e.status = 409;
+      throw e;
+    }
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return result.rows[0];
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query("ROLLBACK");
+    }
+
+    throw error;
+  } finally {
+    client.release();
   }
-
-  return result.rows[0];
 }
