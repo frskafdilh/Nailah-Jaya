@@ -18,7 +18,7 @@ function Branches() {
   useEffect(() => {
     const fetchBranches = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/branches");
+        const response = await fetch("/api/branches");
         const result = await response.json();
 
         if (!response.ok || !result.success) {

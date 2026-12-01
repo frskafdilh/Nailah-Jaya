@@ -336,6 +336,17 @@ function StudentDetail() {
     : "Belum Bayar";
 
   const latestPayment = payments[0] || null;
+  const hasPendingPayment = payments.some(
+  (payment) =>
+    String(payment.registration_id) === String(registration?.id) &&
+    String(payment.verification_status).toLowerCase() === "pending"
+);
+
+const canPayInstallment =
+  displayedPayment?.paymentStatus === "dp" &&
+  displayedPayment.remaining > 0 &&
+  !hasPendingPayment &&
+  String(registration?.status).toLowerCase() === "diterima";
 
   const latestSchedule = schedules.find((item) => {
     const status = String(item.status || "").toLowerCase();
@@ -355,6 +366,28 @@ function StudentDetail() {
     localStorage.removeItem("user");
     navigate("/");
   }
+
+  function handlePayInstallment() {
+  if (!registration || !displayedPayment) return;
+
+  navigate("/payment", {
+    state: {
+      paymentMode: "pelunasan",
+      registration: {
+        ...registration,
+        name: student.name,
+        phone: student.phone,
+      },
+      selectedPackage: {
+        id: registration.package_id,
+        name: displayedPayment.packageName,
+        price: displayedPayment.packagePrice,
+        duration: registration.duration || "-",
+      },
+      remainingAmount: displayedPayment.remaining,
+    },
+  });
+}
 
   function renderScheduleList() {
     if (loading) {
@@ -720,6 +753,34 @@ function StudentDetail() {
                   </div>
                 </div>
               )}
+
+              {canPayInstallment && (
+  <div className="sd-payment-summary">
+    <div>
+      <h3>Sisa Pembayaran</h3>
+      <p>
+        Kamu masih memiliki tagihan sebesar{" "}
+        <strong>
+          {formatCurrency(displayedPayment.remaining)}
+        </strong>
+      </p>
+
+      <button
+        type="button"
+        className="payment-button"
+        onClick={handlePayInstallment}
+      >
+        Bayar Pelunasan
+      </button>
+    </div>
+  </div>
+)}
+
+{hasPendingPayment && (
+  <p className="sd-empty">
+    Pembayaran kamu sedang menunggu verifikasi Admin.
+  </p>
+)}
 
               <div className="sd-progress">
                 <div className="sd-progress__head">

@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, QrCode, Wallet, MessageCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  QrCode,
+  Wallet,
+  MessageCircle,
+} from "lucide-react";
 import qrisImage from "../../assets/qris.jpeg";
 
 const API_URL = "/api";
@@ -13,23 +18,38 @@ function Payment() {
   const registration = location.state?.registration;
   const selectedPackage = location.state?.selectedPackage;
 
+  const paymentMode = location.state?.paymentMode || "awal";
+  const remainingAmount = Number(
+    location.state?.remainingAmount || 0
+  );
+  const isInstallment = paymentMode === "pelunasan";
+
   const [method, setMethod] = useState("qris");
   const [paymentType, setPaymentType] = useState("dp");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const formatPrice = (value) =>
+    new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0,
+    }).format(value);
 
   if (!registration || !selectedPackage) {
     return (
       <section className="payment">
         <div className="payment-container payment-empty">
           <h2>Data pendaftaran tidak ditemukan</h2>
-          <p>Silakan lengkapi formulir pendaftaran terlebih dahulu.</p>
+          <p>
+            Silakan buka kembali halaman pembayaran dari dashboard.
+          </p>
           <button
             type="button"
             className="payment-button"
-            onClick={() => navigate("/register")}
+            onClick={() => navigate("/student/detail?tab=pendaftaran")}
           >
-            Kembali ke Pendaftaran
+            Kembali
           </button>
         </div>
       </section>
@@ -39,16 +59,25 @@ function Payment() {
   const token = localStorage.getItem("token");
   const price = Number(selectedPackage.price);
   const dpAmount = Math.ceil(price * 0.5);
-  const amount = paymentType === "dp" ? dpAmount : price;
 
-  const formatPrice = (value) =>
-    new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(value);
+  const amount = isInstallment
+    ? remainingAmount
+    : paymentType === "dp"
+      ? dpAmount
+      : price;
+
+  const paymentDescription = isInstallment
+    ? "Pelunasan"
+    : paymentType === "dp"
+      ? "DP 50%"
+      : "Lunas";
 
   const handleBack = () => {
+    if (isInstallment) {
+      navigate("/student/detail?tab=pendaftaran");
+      return;
+    }
+
     navigate("/register", {
       state: {
         packageId: selectedPackage.id,
@@ -77,14 +106,29 @@ function Payment() {
       return;
     }
 
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Jumlah pembayaran tidak valid.");
+      return;
+    }
+
+    if (
+      isInstallment &&
+      (!Number.isFinite(remainingAmount) || remainingAmount <= 0)
+    ) {
+      setError("Sisa tagihan tidak valid.");
+      return;
+    }
+
     const whatsappWindow = window.open("about:blank", "_blank");
 
     try {
       setSubmitting(true);
 
-      const paymentMethod = method === "qris" ? "transfer" : "tunai";
-      const paymentName = method === "qris" ? "QRIS" : "Tunai";
-      const paymentDescription = paymentType === "dp" ? "DP 50%" : "Lunas";
+      const paymentMethod =
+        method === "qris" ? "transfer" : "tunai";
+
+      const paymentName =
+        method === "qris" ? "QRIS" : "Tunai";
 
       const response = await fetch(`${API_URL}/payments`, {
         method: "POST",
@@ -103,7 +147,9 @@ function Payment() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Gagal mencatat pembayaran.");
+        throw new Error(
+          result.message || "Gagal mencatat pembayaran."
+        );
       }
 
       const paymentId = result.data?.id || "-";
@@ -114,7 +160,7 @@ function Payment() {
           : "Saya akan melakukan pembayaran tunai pada hari pertama latihan. Pembayaran belum saya serahkan.";
 
       const message = `
-Halo Admin NAILAH JAYA, saya ingin mengonfirmasi pendaftaran kursus mengemudi.
+Halo Admin NAILAH JAYA, saya ingin mengonfirmasi pembayaran kursus mengemudi.
 
 DATA SISWA
 Nama: ${registration.name}
@@ -123,7 +169,7 @@ Cabang: ${registration.branch_name || "-"}
 
 DETAIL KURSUS
 Paket Kursus: ${selectedPackage.name}
-Durasi: ${selectedPackage.duration}
+Durasi: ${selectedPackage.duration || "-"}
 Total Harga: ${formatPrice(price)}
 
 DETAIL PEMBAYARAN
@@ -134,12 +180,13 @@ Jumlah Pembayaran: ${formatPrice(amount)}
 
 ${paymentDescriptionText}
 
-Mohon bantuannya untuk memeriksa pembayaran dan menjadwalkan waktu kursus untuk saya.
+Mohon bantuannya untuk memeriksa pembayaran saya.
 
 Terima kasih.
       `.trim();
 
-      const whatsappUrl = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(message)}`;
+      const whatsappUrl =
+        `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(message)}`;
 
       if (whatsappWindow) {
         whatsappWindow.location.href = whatsappUrl;
@@ -153,7 +200,9 @@ Terima kasih.
         whatsappWindow.close();
       }
 
-      setError(err.message || "Terjadi kesalahan saat mencatat pembayaran.");
+      setError(
+        err.message || "Terjadi kesalahan saat mencatat pembayaran."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -174,10 +223,14 @@ Terima kasih.
 
         <div className="payment-heading">
           <span>NAILAH JAYA</span>
-          <h1>Pembayaran Kursus</h1>
+          <h1>
+            {isInstallment
+              ? "Pembayaran Pelunasan"
+              : "Pembayaran Kursus"}
+          </h1>
           <p>
-            Pilih metode pembayaran dan lanjutkan konfirmasi melalui WhatsApp
-            Admin.
+            Pilih metode pembayaran dan lanjutkan konfirmasi
+            melalui WhatsApp Admin.
           </p>
         </div>
 
@@ -218,7 +271,9 @@ Terima kasih.
               <div className="payment-methods">
                 <button
                   type="button"
-                  className={`payment-method ${method === "qris" ? "active" : ""}`}
+                  className={`payment-method ${
+                    method === "qris" ? "active" : ""
+                  }`}
                   onClick={() => setMethod("qris")}
                   disabled={submitting}
                 >
@@ -229,7 +284,9 @@ Terima kasih.
 
                 <button
                   type="button"
-                  className={`payment-method ${method === "cash" ? "active" : ""}`}
+                  className={`payment-method ${
+                    method === "cash" ? "active" : ""
+                  }`}
                   onClick={() => setMethod("cash")}
                   disabled={submitting}
                 >
@@ -239,39 +296,62 @@ Terima kasih.
                 </button>
               </div>
 
-              <h3 className="payment-subtitle">Pilihan Pembayaran</h3>
+              <h3 className="payment-subtitle">
+                Pilihan Pembayaran
+              </h3>
 
-              <div className="payment-options">
-                <label className={paymentType === "dp" ? "active" : ""}>
-                  <input
-                    type="radio"
-                    name="paymentType"
-                    value="dp"
-                    checked={paymentType === "dp"}
-                    onChange={() => setPaymentType("dp")}
-                    disabled={submitting}
-                  />
-                  <span>
-                    <strong>DP 50%</strong>
-                    <small>{formatPrice(dpAmount)}</small>
-                  </span>
-                </label>
+              {isInstallment ? (
+                <div className="payment-options">
+                  <label className="active">
+                    <span>
+                      <strong>Pelunasan</strong>
+                      <small>
+                        {formatPrice(remainingAmount)}
+                      </small>
+                    </span>
+                  </label>
+                </div>
+              ) : (
+                <div className="payment-options">
+                  <label
+                    className={
+                      paymentType === "dp" ? "active" : ""
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name="paymentType"
+                      value="dp"
+                      checked={paymentType === "dp"}
+                      onChange={() => setPaymentType("dp")}
+                      disabled={submitting}
+                    />
+                    <span>
+                      <strong>DP 50%</strong>
+                      <small>{formatPrice(dpAmount)}</small>
+                    </span>
+                  </label>
 
-                <label className={paymentType === "full" ? "active" : ""}>
-                  <input
-                    type="radio"
-                    name="paymentType"
-                    value="full"
-                    checked={paymentType === "full"}
-                    onChange={() => setPaymentType("full")}
-                    disabled={submitting}
-                  />
-                  <span>
-                    <strong>Bayar Lunas</strong>
-                    <small>{formatPrice(price)}</small>
-                  </span>
-                </label>
-              </div>
+                  <label
+                    className={
+                      paymentType === "full" ? "active" : ""
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name="paymentType"
+                      value="full"
+                      checked={paymentType === "full"}
+                      onChange={() => setPaymentType("full")}
+                      disabled={submitting}
+                    />
+                    <span>
+                      <strong>Bayar Lunas</strong>
+                      <small>{formatPrice(price)}</small>
+                    </span>
+                  </label>
+                </div>
+              )}
 
               {method === "qris" && (
                 <div className="payment-qr">
@@ -282,9 +362,10 @@ Terima kasih.
                   />
 
                   <p>
-                    Scan QRIS untuk melakukan pembayaran sesuai nominal yang
-                    dipilih. Setelah membayar, kirim bukti pembayaran melalui
-                    WhatsApp Admin untuk proses verifikasi.
+                    Scan QRIS untuk melakukan pembayaran sesuai
+                    nominal yang dipilih. Setelah membayar, kirim
+                    bukti pembayaran melalui WhatsApp Admin untuk
+                    proses verifikasi.
                   </p>
                 </div>
               )}
@@ -294,14 +375,16 @@ Terima kasih.
                   <Wallet size={28} />
                   <h3>Pembayaran Tunai</h3>
                   <p>
-                    Pembayaran dilakukan langsung kepada mitra pada hari pertama
-                    latihan.
+                    Pembayaran dilakukan langsung kepada mitra
+                    pada hari pertama latihan.
                   </p>
                   <strong>{formatPrice(amount)}</strong>
                   <span>
-                    {paymentType === "dp"
-                      ? "Pembayaran DP 50% saat hari latihan"
-                      : "Pembayaran lunas saat hari latihan"}
+                    {isInstallment
+                      ? "Pembayaran pelunasan saat hari latihan"
+                      : paymentType === "dp"
+                        ? "Pembayaran DP 50% saat hari latihan"
+                        : "Pembayaran lunas saat hari latihan"}
                   </span>
                 </div>
               )}
@@ -313,12 +396,14 @@ Terima kasih.
 
             <div className="payment-detail">
               <span>Metode</span>
-              <strong>{method === "qris" ? "QRIS" : "Tunai"}</strong>
+              <strong>
+                {method === "qris" ? "QRIS" : "Tunai"}
+              </strong>
             </div>
 
             <div className="payment-detail">
               <span>Jenis Pembayaran</span>
-              <strong>{paymentType === "dp" ? "DP 50%" : "Lunas"}</strong>
+              <strong>{paymentDescription}</strong>
             </div>
 
             <div className="payment-summary-total">
@@ -326,7 +411,9 @@ Terima kasih.
               <h2>{formatPrice(amount)}</h2>
             </div>
 
-            {error && <p className="form-error">{error}</p>}
+            {error && (
+              <p className="form-error">{error}</p>
+            )}
 
             <button
               type="button"
