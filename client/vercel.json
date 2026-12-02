@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://nailah-jaya-api.vercel.app/api/$1"
+    }
+  ]
+}
