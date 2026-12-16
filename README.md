@@ -124,3 +124,5 @@ Alur backend: **routes → controllers → services → database**.
 | `payments` | Pembayaran dan status verifikasi |
 | `attendance` | Absensi per jadwal |
 
+## Link Youtube
+https://youtu.be/0Hrt6yf0Mdk?si=gWL1aucpLWCiL6G3
